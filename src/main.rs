@@ -1,3 +1,6 @@
+// Release builds on Windows must not pop up a console window when launched from Explorer.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::{cell::RefCell, collections::HashSet, env, path::Path, rc::Rc};
 
 use arboard::Clipboard;
@@ -28,6 +31,37 @@ fn filter_log(record: &Record) -> bool {
     }
 }
 
+const REPO_URL: &str = "https://github.com/qarmin/dcmki_viewer";
+const AUTHOR: &str = "Rafał Mikrut (qarmin)";
+const LICENSE: &str = "MIT";
+
+fn open_url(url: &str) {
+    if !url.starts_with("https://") {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", "", url]);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg(url);
+        c
+    };
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
+    if let Err(e) = cmd.spawn() {
+        error!("Cannot open {url}: {e}");
+    }
+}
+
 fn main() -> Result<(), AppError> {
     let config = ConfigBuilder::default()
         .set_message_filtering(Some(filter_log))
@@ -40,6 +74,12 @@ fn main() -> Result<(), AppError> {
         width: 1700.0,
         height: 1000.0,
     }));
+
+    window.set_app_version(SharedString::from(format!("v{}", env!("CARGO_PKG_VERSION"))));
+    window.set_repo_url(SharedString::from(REPO_URL));
+    window.set_author(SharedString::from(AUTHOR));
+    window.set_license(SharedString::from(LICENSE));
+    window.on_open_url(|url: SharedString| open_url(url.as_str()));
 
     let all_tags_store: Rc<RefCell<Vec<TagItem>>> = Rc::new(RefCell::new(Vec::new()));
     let all_entries_store: Rc<RefCell<Vec<loader::TagEntry>>> = Rc::new(RefCell::new(Vec::new()));

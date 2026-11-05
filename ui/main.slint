@@ -1,5 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { LeftPanel } from "components/left_panel.slint";
+import { AboutDialog } from "components/about_dialog.slint";
 import { RightPanel } from "components/right_panel.slint";
 import { TagItem, FrameItem, FileItem, CopyAction } from "types.slint";
 export { TagItem, FrameItem, FileItem, CopyAction } from "types.slint";
@@ -27,6 +28,13 @@ export component MainWindow inherits Window {
     in-out property <int> filter-mode: 0;
     in-out property <bool> only-visible: true;
 
+    // About box data (filled from Rust)
+    in property <string> app-version: "";
+    in property <string> repo-url: "";
+    in property <string> author: "";
+    in property <string> license: "";
+    callback open-url(string);
+
     in property <bool> loading: false;
     in property <int> loading-current: 0;
     in property <int> loading-total: 0;
@@ -50,6 +58,7 @@ export component MainWindow inherits Window {
     callback filter-dir-files(string, bool, bool);
 
     //  Panel visibility / size
+    property <bool> show-about: false;
     property <bool> show-file-panel: false;
     property <bool> show-tags: true;
     property <length> file-panel-w: 280px;
@@ -92,8 +101,26 @@ export component MainWindow inherits Window {
 
     key-scope := FocusScope {
         key-pressed(event) => {
-            if event.text == Key.Escape && root.fp-vis {
-                root.show-file-panel = false;
+            if event.text == Key.Escape {
+                if root.show-about {
+                    root.show-about = false;
+                    return accept;
+                }
+                if root.fp-vis {
+                    root.show-file-panel = false;
+                    return accept;
+                }
+            }
+            if event.text == "+" || event.text == "=" {
+                left-panel.zoom-by(1.25);
+                return accept;
+            }
+            if event.text == "-" {
+                left-panel.zoom-by(0.8);
+                return accept;
+            }
+            if event.text == "0" {
+                left-panel.reset-view();
                 return accept;
             }
             if event.text == Key.LeftArrow {
@@ -330,6 +357,7 @@ export component MainWindow inherits Window {
             save-all-frames        => { root.save-all-frames(); }
             toggle-file-panel      => { root.show-file-panel = !root.show-file-panel; }
             toggle-tags            => { root.show-tags = !root.show-tags; }
+            show-about             => { root.show-about = true; }
             context-menu-opened    => { right-panel.close-context-menu(); }
         }
 
@@ -393,6 +421,18 @@ export component MainWindow inherits Window {
             export-tags                             => { root.export-tags(); }
             context-menu-opened                     => { left-panel.close-context-menu(); }
         }
+    }
+
+    //  About overlay
+    if root.show-about : AboutDialog {
+        x: 0; y: 0;
+        width: root.width; height: root.height;
+        app-version: root.app-version;
+        repo-url: root.repo-url;
+        author: root.author;
+        license: root.license;
+        open-url(url) => { root.open-url(url); }
+        close => { root.show-about = false; }
     }
 
     //  Loading overlay

@@ -3,11 +3,12 @@
 // Each diagram panel: square DIAG_SZ x DIAG_SZ (the drawable field area).
 // Plus a TITLE_H header strip, so total panel height = DIAG_SZ + TITLE_H.
 pub const DIAG_SZ: f32 = 510.0;
-pub const TITLE_H: f32 = 20.0;
-pub const MAR: f32 = 20.0; // inner margin inside the diagram area
+pub const TITLE_H: f32 = 26.0;
+/// Gap between the outer edge of the outermost cell and the panel border.
+pub const MAR: f32 = 6.0;
 
 pub const GAP: f32 = 10.0;
-pub const HEADER_H: f32 = 64.0;
+pub const HEADER_H: f32 = 70.0;
 pub const STATS_W: f32 = 320.0;
 
 // Overall SVG width
@@ -21,25 +22,36 @@ pub const fn svg_h(rows: u32) -> u32 {
     (HEADER_H + GAP + rows as f32 * panel_h + (rows - 1) as f32 * GAP + GAP) as u32
 }
 
+/// Degrees between adjacent test points for a given field extent.
+fn deg_step(extent: f32) -> f32 {
+    if extent <= 12.0 { 2.0 } else { 6.0 }
+}
+
+/// Pixel distance between the outermost test point centers.
+/// Sized so that a full cell fits on each side without touching the panel border.
+fn center_span(extent: f32) -> f32 {
+    (DIAG_SZ - 2.0 * MAR) / (1.0 + deg_step(extent) / (2.0 * extent))
+}
+
+/// Distance from the panel edge to the outermost test point center.
+pub fn diag_margin(extent: f32) -> f32 {
+    (DIAG_SZ - center_span(extent)) / 2.0
+}
+
 /// Map visual field coordinates (degrees) to SVG pixel coordinates inside
-/// a square diagram area at (panel_x, inner_py) with side length `sz`.
+/// a square diagram area at (panel_x, inner_py) with side length DIAG_SZ.
 ///
 /// VF convention: +x = right, +y = up.
 /// SVG convention: +x = right, +y = down.
-pub fn vf_to_px(vx: f32, vy: f32, panel_x: f32, inner_py: f32, sz: f32, extent: f32) -> (f32, f32) {
-    let usable = sz - 2.0 * MAR;
-    let px = panel_x + MAR + (vx + extent) / (2.0 * extent) * usable;
-    let py = inner_py + MAR + (extent - vy) / (2.0 * extent) * usable;
+pub fn vf_to_px(vx: f32, vy: f32, panel_x: f32, inner_py: f32, extent: f32) -> (f32, f32) {
+    let span = center_span(extent);
+    let mar = (DIAG_SZ - span) / 2.0;
+    let px = panel_x + mar + (vx + extent) / (2.0 * extent) * span;
+    let py = inner_py + mar + (extent - vy) / (2.0 * extent) * span;
     (px, py)
 }
 
-/// Half-width of one cell (point) in SVG pixels.
-/// Based on the degree spacing between adjacent test points.
+/// Half-width of one cell (point) in SVG pixels - adjacent cells just touch.
 pub fn cell_radius(extent: f32) -> f32 {
-    let deg_step = if extent <= 12.0 { 2.0 } else { 6.0 };
-    let usable = DIAG_SZ - 2.0 * MAR;
-    let px_per_deg = usable / (2.0 * extent);
-    // 0.5 so adjacent cells just touch without overlapping
-    (deg_step * px_per_deg * 0.50).clamp(6.0, 22.0)
+    deg_step(extent) * center_span(extent) / (2.0 * extent) * 0.5
 }
-

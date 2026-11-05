@@ -1,125 +1,157 @@
-#![allow(dead_code)]
-// Bitmap patterns + render helper kept for future probability diagram enhancement.
+/// 6x8 dither bitmap; each row is a 6-bit mask with the leftmost column in bit 5.
+pub type Bitmap = [u8; 8];
 
-/// HVF probability bitmap patterns, identical to diagram_images.rs in ee3.
-///
-/// Each array is [[u8; 6]; 8] where 1=white, 0=black.
-/// They are rendered inline per cell (not as tiled SVG patterns) to preserve
-/// the exact same visual as the PDF reports.
-// Matches IM1_ARRAY - normal (almost fully white, one dot)
-pub const PAT_NORMAL: [[u8; 6]; 8] = [
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 0, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
+/// Grayscale tones from white (>= 41 dB) to black (<= 0 dB), one per 5 dB band.
+pub const TONES: [Bitmap; 10] = [
+    [
+        0b000000, 0b000000, 0b000000, 0b000000, 0b000000, 0b000000, 0b000000, 0b000000,
+    ],
+    [
+        0b000000, 0b000000, 0b000000, 0b000000, 0b001000, 0b000000, 0b000000, 0b000000,
+    ],
+    [
+        0b000000, 0b000000, 0b010000, 0b000000, 0b000000, 0b000010, 0b000000, 0b000000,
+    ],
+    [
+        0b000000, 0b000000, 0b010010, 0b000000, 0b000000, 0b010010, 0b000000, 0b000000,
+    ],
+    [
+        0b000000, 0b000100, 0b000000, 0b000010, 0b010000, 0b000101, 0b000000, 0b010000,
+    ],
+    [
+        0b000010, 0b000101, 0b101010, 0b010001, 0b100010, 0b010100, 0b101000, 0b010101,
+    ],
+    [
+        0b101010, 0b010101, 0b101010, 0b010101, 0b101010, 0b010101, 0b101010, 0b010101,
+    ],
+    [
+        0b010010, 0b111010, 0b011111, 0b110110, 0b111011, 0b011111, 0b110101, 0b101110,
+    ],
+    [
+        0b110111, 0b111111, 0b111111, 0b110111, 0b101111, 0b111101, 0b111011, 0b111111,
+    ],
+    [
+        0b111111, 0b111111, 0b111111, 0b111111, 0b111111, 0b111111, 0b111111, 0b111111,
+    ],
 ];
 
-// Matches IM3_ARRAY - p < 5%
-pub const PAT_P5: [[u8; 6]; 8] = [
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 0, 1, 1, 0, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 1, 1, 1, 1, 1],
-    [1, 0, 1, 1, 0, 1],
-    [1, 1, 1, 1, 1, 1],
+const NORMAL_DOT: Bitmap = [
+    0b000000, 0b000000, 0b000000, 0b000000, 0b000100, 0b000000, 0b000000, 0b000000,
 ];
 
-// Matches IM5_ARRAY - p < 2%
-pub const PAT_P2: [[u8; 6]; 8] = [
-    [1, 1, 1, 1, 0, 1],
-    [1, 1, 1, 0, 1, 0],
-    [0, 1, 0, 1, 0, 1],
-    [1, 0, 1, 1, 1, 0],
-    [0, 1, 1, 1, 0, 1],
-    [1, 0, 1, 0, 1, 1],
-    [0, 1, 0, 1, 1, 1],
-    [1, 0, 1, 0, 1, 0],
-];
-
-// Matches IM7_ARRAY - p < 1%
-pub const PAT_P1: [[u8; 6]; 8] = [
-    [1, 0, 1, 1, 0, 1],
-    [0, 0, 0, 1, 0, 1],
-    [1, 0, 0, 0, 0, 0],
-    [0, 0, 1, 0, 0, 1],
-    [1, 0, 0, 1, 0, 0],
-    [1, 0, 0, 0, 0, 0],
-    [0, 0, 1, 0, 1, 0],
-    [0, 1, 0, 0, 0, 1],
-];
-
-// Matches IM9_ARRAY - p < 0.5% (fully black)
-pub const PAT_P05: [[u8; 6]; 8] = [
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-    [0, 0, 0, 0, 0, 0],
-];
-
-/// Choose the bitmap array for a given p-value (same logic as get_img_p in ee3).
-pub fn pattern_for_p(p: Option<f32>) -> &'static [[u8; 6]; 8] {
-    match p {
-        Some(p) if p <= 0.005 => &PAT_P05,
-        Some(p) if p <= 0.01  => &PAT_P1,
-        Some(p) if p <= 0.02  => &PAT_P2,
-        Some(p) if p <= 0.05  => &PAT_P5,
-        _                      => &PAT_NORMAL,
+pub fn tone_for_db(db: f32) -> usize {
+    let db = db.round() as i32;
+    if db <= 0 {
+        TONES.len() - 1
+    } else {
+        (9 - (db + 4) / 5).max(0) as usize
     }
 }
 
-/// Render one 6x8 bitmap pattern into SVG as individual black rectangles.
-///
-/// The pattern fills the rectangle `(cell_x, cell_y, cell_w, cell_h)`.
-/// The background (white pixels) is filled first, then black pixels are drawn on top.
-pub fn render_bitmap_cell(
-    svg: &mut String,
-    arr: &[[u8; 6]; 8],
-    cell_x: f32,
-    cell_y: f32,
-    cell_w: f32,
-    cell_h: f32,
-) {
-    // White background
-    svg.push_str(&format!(
-        r#"<rect x="{cell_x:.2}" y="{cell_y:.2}" width="{cell_w:.2}" height="{cell_h:.2}" fill="white"/>"#
-    ));
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Significance {
+    Normal,
+    P5,
+    P2,
+    P1,
+    P05,
+}
 
-    let pw = cell_w / 6.0;
-    let ph = cell_h / 8.0;
+impl Significance {
+    pub const ALL_ABNORMAL: [Self; 4] = [Self::P5, Self::P2, Self::P1, Self::P05];
 
-    for (row, cols) in arr.iter().enumerate() {
-        for (col, &val) in cols.iter().enumerate() {
-            if val == 0 {
-                let rx = cell_x + col as f32 * pw;
-                let ry = cell_y + row as f32 * ph;
-                svg.push_str(&format!(
-                    r#"<rect x="{rx:.2}" y="{ry:.2}" width="{pw:.2}" height="{ph:.2}" fill="black"/>"#
-                ));
+    /// DICOM stores the probability in percent; 0 means "not significant".
+    pub fn from_percent(p: f32) -> Self {
+        match p {
+            p if p <= 0.0 => Self::Normal,
+            p if p <= 0.5 => Self::P05,
+            p if p <= 1.0 => Self::P1,
+            p if p <= 2.0 => Self::P2,
+            p if p <= 5.0 => Self::P5,
+            _ => Self::Normal,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Normal => "Normal",
+            Self::P5 => "P < 5%",
+            Self::P2 => "P < 2%",
+            Self::P1 => "P < 1%",
+            Self::P05 => "P < 0.5%",
+        }
+    }
+
+    pub fn bitmap(self) -> Bitmap {
+        match self {
+            Self::Normal => NORMAL_DOT,
+            Self::P5 => TONES[3],
+            Self::P2 => TONES[5],
+            Self::P1 => TONES[7],
+            Self::P05 => TONES[9],
+        }
+    }
+}
+
+/// Appends SVG path data drawing the set pixels of `bitmap` stretched over the given square.
+pub fn push_bitmap_path(d: &mut String, bitmap: Bitmap, x: f32, y: f32, size: f32) {
+    let (pw, ph) = (size / 6.0, size / 8.0);
+    for (row, bits) in bitmap.iter().enumerate() {
+        let mut col = 0;
+        while col < 6 {
+            if bits & (0b100000 >> col) == 0 {
+                col += 1;
+                continue;
             }
+            let start = col;
+            while col < 6 && bits & (0b100000 >> col) != 0 {
+                col += 1;
+            }
+            let (rx, ry, rw) = (x + start as f32 * pw, y + row as f32 * ph, (col - start) as f32 * pw);
+            d.push_str(&format!("M{rx:.2} {ry:.2}h{rw:.2}v{ph:.2}h{:.2}z", -rw));
         }
     }
 }
 
-/// HVF grayscale: 0 dB => black, 35 dB => white.
-pub fn hvf_gray(sensitivity: Option<f32>, seen: bool) -> String {
-    if !seen {
-        return "#000000".to_string();
-    }
-    match sensitivity {
-        Some(s) if s >= 0.0 => {
-            let v = ((s / 35.0).clamp(0.0, 1.0) * 255.0) as u8;
-            format!("#{v:02x}{v:02x}{v:02x}")
+/// Black dither pixels as a single non-antialiased path, so neighbouring tiles join without seams.
+pub fn bitmap_path_element(d: &str) -> String {
+    format!(r#"<path d="{d}" fill="black" shape-rendering="crispEdges"/>"#)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tone_bands() {
+        let cases = [
+            (-1.0, 9),
+            (0.0, 9),
+            (0.4, 9),
+            (1.0, 8),
+            (5.0, 8),
+            (6.0, 7),
+            (25.0, 4),
+            (25.4, 4),
+            (26.0, 3),
+            (30.0, 3),
+            (30.6, 2),
+            (40.0, 1),
+            (41.0, 0),
+            (50.0, 0),
+        ];
+        for (db, tone) in cases {
+            assert_eq!(tone_for_db(db), tone, "{db} dB");
         }
-        _ => "#000000".to_string(),
+    }
+
+    #[test]
+    fn significance_from_percent() {
+        assert_eq!(Significance::from_percent(0.0), Significance::Normal);
+        assert_eq!(Significance::from_percent(0.5), Significance::P05);
+        assert_eq!(Significance::from_percent(1.0), Significance::P1);
+        assert_eq!(Significance::from_percent(2.0), Significance::P2);
+        assert_eq!(Significance::from_percent(5.0), Significance::P5);
+        assert_eq!(Significance::from_percent(10.0), Significance::Normal);
     }
 }

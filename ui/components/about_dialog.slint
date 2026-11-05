@@ -1,0 +1,160 @@
+export component AboutDialog inherits Rectangle {
+    in property <string> app-version: "";
+    in property <string> repo-url: "";
+    in property <string> author: "";
+    in property <string> license: "";
+
+    callback open-url(string);
+    callback close();
+
+    background: #1a1b26cc;
+
+    // Swallow clicks outside the card
+    TouchArea {
+        clicked => { root.close(); }
+    }
+
+    Rectangle {
+        width: min(560px, root.width - 40px);
+        height: min(card.preferred-height, root.height - 40px);
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        background: #1e2030;
+        border-color: #414868;
+        border-width: 1px;
+        border-radius: 10px;
+
+        TouchArea { }
+
+        card := VerticalLayout {
+            padding: 22px;
+            spacing: 10px;
+
+            Text {
+                text: "DICOM Viewer";
+                font-size: 22px;
+                font-weight: 700;
+                color: #7aa2f7;
+            }
+
+            Text {
+                text: "dcmki_viewer " + root.app-version;
+                font-size: 13px;
+                color: #565f89;
+            }
+
+            Rectangle { height: 1px; background: #2f334d; }
+
+            Text {
+                text: "Lightweight viewer for quickly previewing DICOM files - images, "
+                    + "encapsulated PDFs, ophthalmic visual fields - and inspecting DICOM tags.";
+                font-size: 13px;
+                color: #a9b1d6;
+                wrap: word-wrap;
+            }
+
+            Rectangle { height: 1px; background: #2f334d; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Repository";
+                    font-size: 13px;
+                    color: #565f89;
+                    width: 92px;
+                }
+                Text {
+                    text: root.repo-url;
+                    font-size: 13px;
+                    color: link-ta.has-hover ? #7dcfff : #7aa2f7;
+                    link-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-url(root.repo-url); }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Author";
+                    font-size: 13px;
+                    color: #565f89;
+                    width: 92px;
+                }
+                Text {
+                    text: root.author;
+                    font-size: 13px;
+                    color: #c0caf5;
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "License";
+                    font-size: 13px;
+                    color: #565f89;
+                    width: 92px;
+                }
+                Text {
+                    text: root.license;
+                    font-size: 13px;
+                    color: #c0caf5;
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Built with";
+                    font-size: 13px;
+                    color: #565f89;
+                    width: 92px;
+                }
+                Text {
+                    text: "Rust, Slint, dicom-rs, resvg, hayro";
+                    font-size: 13px;
+                    color: #c0caf5;
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            Rectangle { height: 1px; background: #2f334d; }
+
+            Text {
+                text: "Shortcuts: ← / → frame  ·  scroll = zoom image  ·  drag = pan  ·  "
+                    + "double click / 0 = reset  ·  Esc closes panels";
+                font-size: 12px;
+                color: #565f89;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                Rectangle { horizontal-stretch: 1; }
+                Rectangle {
+                    width: 90px;
+                    height: 30px;
+                    background: close-ta.has-hover ? #7aa2f7 : #2f334d;
+                    border-radius: 6px;
+                    close-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                    Text {
+                        text: "Close";
+                        font-size: 13px;
+                        color: close-ta.has-hover ? #1a1b26 : #c0caf5;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                }
+            }
+        }
+    }
+}

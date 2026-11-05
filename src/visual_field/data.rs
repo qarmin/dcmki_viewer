@@ -22,7 +22,7 @@ use dicom_dictionary_std::tags::{
     NEGATIVE_CATCH_TRIALS_QUANTITY, NUMBER_OF_VISUAL_STIMULI,
     PATIENT_AGE, PATIENT_BIRTH_DATE, PATIENT_NAME, PATIENT_NOT_PROPERLY_FIXATED_QUANTITY,
     PATIENT_SEX,
-    PERFORMED_PROTOCOL_CODE_SEQUENCE, POSITIVE_CATCH_TRIALS_QUANTITY,
+    PERFORMED_PROTOCOL_CODE_SEQUENCE, POSITIVE_CATCH_TRIALS_QUANTITY, RESULTS_NORMALS_SEQUENCE,
     SENSITIVITY_VALUE, SERIES_DESCRIPTION,
     STIMULI_RETESTING_QUANTITY, STIMULUS_AREA, STIMULUS_RESULTS, STUDY_DATE,
     VISUAL_FIELD_HORIZONTAL_EXTENT, VISUAL_FIELD_MEAN_SENSITIVITY,
@@ -57,6 +57,8 @@ pub struct VfPoint {
     #[expect(dead_code)]
     pub stimulus_result: String,
     pub is_blind_spot: bool,
+    /// Left out of the deviation plots, like the two points flanking the blind spot on HFA printouts.
+    pub hidden_in_deviation: bool,
     /// Total deviation (age-corrected sensitivity deviation).
     pub td: Option<f32>,
     /// Pattern deviation (generalized-defect-corrected).
@@ -213,7 +215,7 @@ fn extract_vf_points(obj: &InMemDicomObject) -> Vec<VfPoint> {
                 .and_then(|(_, _, _, v)| v)
                 .or_else(|| read_fl(item, GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE));
 
-            Some(VfPoint { x, y, sensitivity, seen, stimulus_result, is_blind_spot: false, td, pd, td_p, pd_p })
+            Some(VfPoint { x, y, sensitivity, seen, stimulus_result, is_blind_spot: false, hidden_in_deviation: false, td, pd, td_p, pd_p })
         })
         .collect()
 }
@@ -269,6 +271,16 @@ fn is_blind_spot_anatomical(x: f32, y: f32, laterality: &str) -> bool {
     (x - expected_x).abs() < 2.5 && (y + 2.0).abs() < 2.5
 }
 
+/// The 24-2/30-2 points at (15, +-3) on the temporal side straddle the blind spot.
+fn flanks_blind_spot(x: f32, y: f32, laterality: &str, extent: f32) -> bool {
+    let side = match laterality.trim().to_uppercase().as_str() {
+        "R" | "RIGHT" | "OD" => 1.0,
+        "L" | "LEFT" | "OS" => -1.0,
+        _ => return false,
+    };
+    extent > 12.0 && (x - side * 15.0).abs() < 0.5 && (y.abs() - 3.0).abs() < 0.5
+}
+
 pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
     let patient_name = read_str(obj, PATIENT_NAME)
         .unwrap_or_else(|| "Unknown".to_string())
@@ -280,11 +292,13 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
         .or_else(|| read_str(obj, LATERALITY))
         .or_else(|| read_str(obj, IMAGE_LATERALITY))
         .unwrap_or_default();
-    let horizontal_extent = read_fl(obj, VISUAL_FIELD_HORIZONTAL_EXTENT).unwrap_or(30.0);
     let foveal_sensitivity = read_fl(obj, FOVEAL_SENSITIVITY);
     let test_duration_s = read_fl(obj, VISUAL_FIELD_TEST_DURATION).map(|s| s / 1000.0);
-    let md = read_fl(obj, GLOBAL_DEVIATION_FROM_NORMAL);
-    let psd = read_fl(obj, LOCALIZED_DEVIATION_FROM_NORMAL);
+    let read_normals = |tag| {
+        read_fl(obj, tag).or_else(|| first_seq_item(obj, RESULTS_NORMALS_SEQUENCE, |item| read_fl(item, tag)).flatten())
+    };
+    let md = read_normals(GLOBAL_DEVIATION_FROM_NORMAL);
+    let psd = read_normals(LOCALIZED_DEVIATION_FROM_NORMAL);
     let false_neg = read_fl(obj, FALSE_NEGATIVES_ESTIMATE);
     let false_pos = read_fl(obj, FALSE_POSITIVES_ESTIMATE);
     let fixation_loss = obj
@@ -323,6 +337,16 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
     let test_strategy = extract_test_strategy(obj);
     let mut points = extract_vf_points(obj);
 
+    // Widen the declared extent when points lie outside it, so no cell is cut off.
+    let max_coord = points
+        .iter()
+        .map(|p| p.x.abs().max(p.y.abs()))
+        .fold(0.0_f32, f32::max);
+    let horizontal_extent = read_fl(obj, VISUAL_FIELD_HORIZONTAL_EXTENT)
+        .unwrap_or(30.0)
+        .max(max_coord)
+        .max(1.0);
+
     // Mark blind spot using DICOM tags if present, otherwise fall back to anatomy.
     let bs_x = read_fl(obj, BLIND_SPOT_X_COORDINATE);
     let bs_y = read_fl(obj, BLIND_SPOT_Y_COORDINATE);
@@ -331,6 +355,7 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
             (Some(bx), Some(by)) => (pt.x - bx).abs() < 2.5 && (pt.y - by).abs() < 2.5,
             _ => is_blind_spot_anatomical(pt.x, pt.y, &laterality),
         };
+        pt.hidden_in_deviation = flanks_blind_spot(pt.x, pt.y, &laterality, horizontal_extent);
     }
 
     // Fall back to heuristic if strategy not found in protocol sequence.

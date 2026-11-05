@@ -1,4 +1,5 @@
 mod data;
+mod grayscale;
 mod layout;
 mod panels;
 mod patterns;

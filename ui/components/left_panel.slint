@@ -23,6 +23,7 @@ export component LeftPanel inherits Rectangle {
     callback open-folder-dialog();
     callback toggle-file-panel();
     callback toggle-tags();
+    callback show-about();
     callback context-menu-opened();
 
     public function close-context-menu() { root.image-menu-visible = false; }
@@ -30,6 +31,48 @@ export component LeftPanel inherits Rectangle {
     property <bool> image-menu-visible: false;
     property <length> image-menu-x: 0;
     property <length> image-menu-y: 0;
+
+    //  Image zoom / pan state
+    property <float> zoom: 1.0;
+    property <length> pan-x: 0;
+    property <length> pan-y: 0;
+    property <length> drag-mouse-x: 0;
+    property <length> drag-mouse-y: 0;
+    property <length> drag-pan-x: 0;
+    property <length> drag-pan-y: 0;
+
+    // A new file gets a fresh view; frames of the same file keep the current zoom.
+    changed current-file-name => { root.reset-view(); }
+
+    public function reset-view() {
+        root.zoom = 1.0;
+        root.pan-x = 0;
+        root.pan-y = 0;
+    }
+
+    public function zoom-by(factor: float) {
+        root.zoom-at(image-rect.width / 2, image-rect.height / 2, factor);
+    }
+
+    // Zoom around the point (mx, my) inside the image area, keeping it anchored.
+    function zoom-at(mx: length, my: length, factor: float) {
+        let new-zoom = clamp(root.zoom * factor, 1.0, 40.0);
+        let ratio = new-zoom / root.zoom;
+        let dx = mx - image-rect.width / 2;
+        let dy = my - image-rect.height / 2;
+        root.pan-x = dx - ratio * (dx - root.pan-x);
+        root.pan-y = dy - ratio * (dy - root.pan-y);
+        root.zoom = new-zoom;
+        root.clamp-pan();
+    }
+
+    // Keep the scaled image covering the viewport - no drifting into empty space.
+    function clamp-pan() {
+        let limit-x = image-rect.width * (root.zoom - 1.0) / 2;
+        let limit-y = image-rect.height * (root.zoom - 1.0) / 2;
+        root.pan-x = clamp(root.pan-x, -limit-x, limit-x);
+        root.pan-y = clamp(root.pan-y, -limit-y, limit-y);
+    }
 
     background: transparent;
     clip: false;
@@ -162,6 +205,27 @@ export component LeftPanel inherits Rectangle {
                 background: #2f334d;
             }
 
+            // About (ℹ)
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                background: ab-ta.has-hover ? #2f334d : transparent;
+                border-radius: 6px;
+                ab-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.show-about(); }
+                }
+                Text {
+                    text: "ℹ";
+                    font-size: 18px;
+                    color: ab-ta.has-hover ? #7aa2f7 : #c0caf5;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    width: parent.width;
+                    height: parent.height;
+                }
+            }
+
             // Tags panel toggle (▶/◀)
             Rectangle {
                 width: 32px;
@@ -204,18 +268,71 @@ export component LeftPanel inherits Rectangle {
             Image {
                 source: root.current-image;
                 image-fit: contain;
-                width: 100%;
-                height: 100%;
+                image-rendering: root.zoom > 3.0 ? pixelated : smooth;
+                width: parent.width * root.zoom;
+                height: parent.height * root.zoom;
+                x: (parent.width - self.width) / 2 + root.pan-x;
+                y: (parent.height - self.height) / 2 + root.pan-y;
             }
 
             img-rclick := TouchArea {
-                pointer-event(event) => {
-                    if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
-                        root.image-menu-x = image-rect.absolute-position.x - root.absolute-position.x + self.mouse-x;
-                        root.image-menu-y = image-rect.absolute-position.y - root.absolute-position.y + self.mouse-y;
-                        root.image-menu-visible = true;
-                        root.context-menu-opened();
+                mouse-cursor: root.zoom > 1.0 ? (self.pressed ? MouseCursor.grabbing : MouseCursor.grab) : MouseCursor.default;
+
+                scroll-event(event) => {
+                    if (event.delta-y == 0px) {
+                        return reject;
                     }
+                    root.zoom-at(self.mouse-x, self.mouse-y, event.delta-y > 0px ? 1.25 : 0.8);
+                    return accept;
+                }
+
+                double-clicked => { root.reset-view(); }
+
+                pointer-event(event) => {
+                    if event.kind == PointerEventKind.down {
+                        if event.button == PointerEventButton.right {
+                            root.image-menu-x = image-rect.absolute-position.x - root.absolute-position.x + self.mouse-x;
+                            root.image-menu-y = image-rect.absolute-position.y - root.absolute-position.y + self.mouse-y;
+                            root.image-menu-visible = true;
+                            root.context-menu-opened();
+                        } else if event.button == PointerEventButton.left {
+                            root.drag-mouse-x = self.mouse-x;
+                            root.drag-mouse-y = self.mouse-y;
+                            root.drag-pan-x = root.pan-x;
+                            root.drag-pan-y = root.pan-y;
+                        }
+                    }
+                }
+
+                moved => {
+                    if (self.pressed) {
+                        root.pan-x = root.drag-pan-x + self.mouse-x - root.drag-mouse-x;
+                        root.pan-y = root.drag-pan-y + self.mouse-y - root.drag-mouse-y;
+                        root.clamp-pan();
+                    }
+                }
+            }
+
+            // Zoom level badge + reset
+            if root.zoom > 1.0 : Rectangle {
+                x: 8px;
+                y: parent.height - self.height - 8px;
+                width: zoom-lbl.preferred-width + 16px;
+                height: zoom-lbl.preferred-height + 8px;
+                background: zoom-ta.has-hover ? #7aa2f7dd : #000000bb;
+                border-radius: 4px;
+
+                zoom-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.reset-view(); }
+                }
+
+                zoom-lbl := Text {
+                    x: 8px;
+                    y: 4px;
+                    text: round(root.zoom * 100) + "%  ⟲";
+                    font-size: 12px;
+                    color: #c0caf5;
                 }
             }
 
@@ -304,7 +421,7 @@ export component LeftPanel inherits Rectangle {
         x: root.image-menu-x;
         y: root.image-menu-y;
         width: 240px;
-        height: 84px;
+        height: 122px;
         background: #1f2335;
         border-color: #414868;
         border-width: 1px;
@@ -327,6 +444,15 @@ export component LeftPanel inherits Rectangle {
                 clicked => {
                     root.image-menu-visible = false;
                     root.save-all-frames();
+                }
+            }
+
+            Button {
+                text: "Reset zoom";
+                enabled: root.zoom > 1.0;
+                clicked => {
+                    root.image-menu-visible = false;
+                    root.reset-view();
                 }
             }
         }

@@ -1,7 +1,8 @@
 use crate::visual_field::{
     data::{DicomVfData, TestStrategy, VfPoint},
-    layout::{cell_radius, vf_to_px, DIAG_SZ, TITLE_H, MAR},
-    patterns::hvf_gray,
+    layout::{cell_radius, diag_margin, vf_to_px, DIAG_SZ, HEADER_H, TITLE_H},
+    grayscale,
+    patterns::{Significance, TONES, bitmap_path_element, push_bitmap_path},
     svg_helpers::{group_clip, line, rect, txt},
 };
 
@@ -56,11 +57,18 @@ pub const GREEN: &str = "#9ece6a";
 pub const RED: &str = "#f7768e";
 pub const ORANGE: &str = "#e0af68";
 pub const CYAN: &str = "#7dcfff";
+const PAPER: &str = "#ffffff";
+const INK: &str = "#000000";
+
+/// Pattern deviation plots are replaced by a note when MD is worse than this (dB), as on HFA printouts.
+const PD_MD_LIMIT: f32 = -20.0;
+/// Probability symbol edge relative to the test point spacing.
+const PROB_SYMBOL_SCALE: f32 = 0.62;
 
 pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     let mut s = String::new();
-    s.push_str(&rect(0.0, 0.0, svg_w, 64.0, HEADER_BG, 0.0));
-    s.push_str(&txt(14.0, 26.0, "Visual Field Analysis", CYAN, 16.0, "start", "bold"));
+    s.push_str(&rect(0.0, 0.0, svg_w, HEADER_H, HEADER_BG, 0.0));
+    s.push_str(&txt(16.0, 27.0, "Visual Field Analysis", CYAN, 19.0, "start", "bold"));
 
     // Second line: device info + series description
     let mut sub_parts: Vec<&str> = Vec::new();
@@ -80,9 +88,9 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     }
     let sub_line = sub_parts.join(" | ");
     if !sub_line.is_empty() {
-        s.push_str(&txt(14.0, 48.0, &sub_line, TEXT_LABEL, 10.0, "start", "normal"));
+        s.push_str(&txt(16.0, 52.0, &sub_line, TEXT_LABEL, 12.5, "start", "normal"));
     } else {
-        s.push_str(&txt(14.0, 48.0, "Ophthalmic Perimetry", TEXT_LABEL, 10.0, "start", "normal"));
+        s.push_str(&txt(16.0, 52.0, "Ophthalmic Perimetry", TEXT_LABEL, 12.5, "start", "normal"));
     }
 
     // Center: patient name + demographics
@@ -97,7 +105,7 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     if !demo_parts.is_empty() {
         name_line = format!("{} ({})", name_line, demo_parts.join(", "));
     }
-    s.push_str(&txt(svg_w / 2.0, 26.0, &name_line, TEXT_PRIMARY, 16.0, "middle", "bold"));
+    s.push_str(&txt(svg_w / 2.0, 27.0, &name_line, TEXT_PRIMARY, 19.0, "middle", "bold"));
 
     // Date + DOB
     let mut date_parts: Vec<String> = Vec::new();
@@ -109,9 +117,9 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     }
     if !date_parts.is_empty() {
         s.push_str(&txt(
-            svg_w / 2.0, 48.0,
+            svg_w / 2.0, 52.0,
             &date_parts.join("  |  "),
-            TEXT_DIM, 10.0, "middle", "normal",
+            TEXT_DIM, 12.5, "middle", "normal",
         ));
     }
 
@@ -123,25 +131,25 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
         _ => "",
     };
     if !eye_label.is_empty() {
-        let bx = svg_w - 140.0;
+        let bx = svg_w - 170.0;
         let bc = if eye_label.contains("Right") { "#1a3a8a" } else { "#8a2a1a" };
-        s.push_str(&rect(bx, 14.0, 132.0, 36.0, bc, 6.0));
-        s.push_str(&txt(bx + 66.0, 32.0, eye_label, "#ffffff", 11.0, "middle", "bold"));
+        s.push_str(&rect(bx, 16.0, 160.0, 38.0, bc, 6.0));
+        s.push_str(&txt(bx + 80.0, 35.0, eye_label, "#ffffff", 13.5, "middle", "bold"));
     }
 
-    s.push_str(&line(0.0, 64.0, svg_w, 64.0, BORDER, 0.8));
+    s.push_str(&line(0.0, HEADER_H, svg_w, HEADER_H, BORDER, 0.8));
     s
 }
 
 // Shared: draw grid (crosshair + ticks) inside the diagram area
-fn draw_grid(extent: f32, px: f32, inner_py: f32) -> String {
-    let sz = DIAG_SZ;
-    let (cx, cy) = vf_to_px(0.0, 0.0, px, inner_py, sz, extent);
+fn draw_grid(extent: f32, px: f32, inner_py: f32, color: &str) -> String {
+    let mar = diag_margin(extent);
+    let (cx, cy) = vf_to_px(0.0, 0.0, px, inner_py, extent);
     let mut s = String::new();
 
     // Center crosshair
-    s.push_str(&line(px + MAR, cy, px + sz - MAR, cy, TEXT_DIM, 0.7));
-    s.push_str(&line(cx, inner_py + MAR, cx, inner_py + sz - MAR, TEXT_DIM, 0.7));
+    s.push_str(&line(px + mar, cy, px + DIAG_SZ - mar, cy, color, 0.7));
+    s.push_str(&line(cx, inner_py + mar, cx, inner_py + DIAG_SZ - mar, color, 0.7));
 
     // Tick marks every 10 degrees
     let ticks: &[f32] = if extent <= 12.0 {
@@ -149,18 +157,18 @@ fn draw_grid(extent: f32, px: f32, inner_py: f32) -> String {
     } else {
         &[-30.0, -20.0, -10.0, 10.0, 20.0, 30.0]
     };
-    for &deg in ticks {
-        let (tx, _) = vf_to_px(deg, 0.0, px, inner_py, sz, extent);
-        s.push_str(&line(tx, cy - 4.0, tx, cy + 4.0, TEXT_DIM, 0.5));
-        let (_, ty) = vf_to_px(0.0, deg, px, inner_py, sz, extent);
-        s.push_str(&line(cx - 4.0, ty, cx + 4.0, ty, TEXT_DIM, 0.5));
+    for &deg in ticks.iter().filter(|d| d.abs() <= extent) {
+        let (tx, _) = vf_to_px(deg, 0.0, px, inner_py, extent);
+        s.push_str(&line(tx, cy - 5.0, tx, cy + 5.0, color, 0.5));
+        let (_, ty) = vf_to_px(0.0, deg, px, inner_py, extent);
+        s.push_str(&line(cx - 5.0, ty, cx + 5.0, ty, color, 0.5));
     }
     s
 }
 
 fn panel_title(px: f32, py: f32, label: &str) -> String {
     let mut s = rect(px, py, DIAG_SZ, TITLE_H, PANEL_TITLE_BG, 4.0);
-    s.push_str(&txt(px + DIAG_SZ / 2.0, py + TITLE_H / 2.0, label, TEXT_LABEL, 10.5, "middle", "bold"));
+    s.push_str(&txt(px + DIAG_SZ / 2.0, py + TITLE_H / 2.0, label, TEXT_LABEL, 14.0, "middle", "bold"));
     s
 }
 
@@ -174,21 +182,21 @@ pub fn draw_threshold(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> St
     let extent = data.horizontal_extent;
     let inner_py = py + TITLE_H;
     let cr = cell_radius(extent);
-    let fs = (cr * 1.15).clamp(8.0, 14.0);
+    let fs = (cr * 0.95).clamp(10.0, 26.0);
 
     let mut body = String::new();
     body.push_str(&rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0));
-    body.push_str(&draw_grid(extent, px, inner_py));
+    body.push_str(&draw_grid(extent, px, inner_py, TEXT_DIM));
 
     if data.test_strategy.is_suprathreshold() {
         for pt in &data.points {
-            let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, DIAG_SZ, extent);
+            let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
             let status = classify_suprathreshold(pt, data.test_strategy);
             body.push_str(&supra_threshold_cell(ppx, ppy, cr, fs, status, pt.is_blind_spot));
         }
     } else {
         for pt in &data.points {
-            let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, DIAG_SZ, extent);
+            let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
             if pt.is_blind_spot {
                 body.push_str(&txt(ppx, ppy, "△", TEXT_DIM, fs, "middle", "normal"));
             } else if !pt.seen {
@@ -205,25 +213,24 @@ pub fn draw_threshold(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> St
     s
 }
 
-// Panel 2: HVF Grayscale - filled squares with continuous shading (threshold only).
+// Panel 2: HFA-style grayscale - dithered 5 dB tones interpolated between test points (threshold only).
 pub fn draw_grayscale(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
     let extent = data.horizontal_extent;
     let inner_py = py + TITLE_H;
-    let cr = cell_radius(extent);
 
-    let mut body = String::new();
-    body.push_str(&rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0));
-
-    for pt in &data.points {
-        let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, DIAG_SZ, extent);
-        if pt.is_blind_spot {
-            body.push_str(&txt(ppx, ppy, "△", TEXT_DIM, (cr * 1.4).clamp(7.0, 13.0), "middle", "normal"));
-            continue;
+    let mut body = rect(px, inner_py, DIAG_SZ, DIAG_SZ, PAPER, 0.0);
+    if let Some(gs) = grayscale::build(&data.points) {
+        let (cx, cy) = vf_to_px(0.0, 0.0, px, inner_py, extent);
+        let pitch = vf_to_px(gs.pitch_deg, 0.0, px, inner_py, extent).0 - cx;
+        let mut d = String::new();
+        for tile in &gs.tiles {
+            let tx = cx + tile.kx as f32 * pitch - pitch / 2.0;
+            let ty = cy - tile.ky as f32 * pitch - pitch / 2.0;
+            push_bitmap_path(&mut d, TONES[tile.tone], tx, ty, pitch);
         }
-        let fill = hvf_gray(pt.sensitivity, pt.seen);
-        body.push_str(&rect(ppx - cr, ppy - cr, cr * 2.0, cr * 2.0, &fill, 0.0));
+        body.push_str(&bitmap_path_element(&d));
     }
-    body.push_str(&draw_grid(extent, px, inner_py));
+    body.push_str(&draw_grid(extent, px, inner_py, INK));
 
     let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
     s.push_str(&panel_title(px, py, "Grayscale"));
@@ -231,123 +238,117 @@ pub fn draw_grayscale(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> St
     s
 }
 
-// Panel 3: Total Deviation (dB) - signed numbers, color coded
-pub fn draw_td(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
+fn pd_suppressed(data: &DicomVfData) -> bool {
+    data.md.is_some_and(|md| md < PD_MD_LIMIT)
+}
+
+fn centered_message(px: f32, inner_py: f32, lines: &[&str]) -> String {
+    let top = inner_py + DIAG_SZ / 2.0 - (lines.len() as f32 - 1.0) * 11.0;
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| txt(px + DIAG_SZ / 2.0, top + i as f32 * 22.0, l, TEXT_DIM, 16.0, "middle", "normal"))
+        .collect()
+}
+
+fn draw_deviation_values(
+    data: &DicomVfData,
+    px: f32,
+    py: f32,
+    clip_id: &str,
+    title: &str,
+    value: fn(&VfPoint) -> Option<f32>,
+) -> String {
     let extent = data.horizontal_extent;
     let inner_py = py + TITLE_H;
     let cr = cell_radius(extent);
-    let fs = (cr * 1.05).clamp(7.5, 13.0);
+    let fs = (cr * 0.80).clamp(9.0, 21.0);
 
-    let mut body = String::new();
-    body.push_str(&rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0));
-
-    let has_td = data.points.iter().any(|p| p.td.is_some());
-    if has_td {
-        body.push_str(&draw_grid(extent, px, inner_py));
-        for pt in &data.points {
-            if let Some(td) = pt.td {
-                let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, DIAG_SZ, extent);
-                let col = if td < -4.0 { RED } else if td < -2.0 { ORANGE } else { GREEN };
-                body.push_str(&txt(ppx, ppy, &format!("{td:+.0}"), col, fs, "middle", "bold"));
+    let mut body = rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0);
+    if data.points.iter().any(|p| value(p).is_some()) {
+        body.push_str(&draw_grid(extent, px, inner_py, TEXT_DIM));
+        for pt in data.points.iter().filter(|p| !p.hidden_in_deviation) {
+            if let Some(dev) = value(pt) {
+                let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
+                let col = if dev < -4.0 { RED } else if dev < -2.0 { ORANGE } else { GREEN };
+                body.push_str(&txt(ppx, ppy, &format!("{dev:+.0}"), col, fs, "middle", "bold"));
             }
         }
     } else {
-        body.push_str(&txt(px + DIAG_SZ / 2.0, inner_py + DIAG_SZ / 2.0, "No TD data", TEXT_DIM, 11.0, "middle", "normal"));
+        body.push_str(&centered_message(px, inner_py, &["No data"]));
     }
 
     let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
-    s.push_str(&panel_title(px, py, "Total Deviation (dB)"));
+    s.push_str(&panel_title(px, py, title));
     s.push_str(&group_clip(clip_id, &body));
     s
+}
+
+// Panel 3: Total Deviation (dB) - signed numbers, color coded
+pub fn draw_td(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
+    draw_deviation_values(data, px, py, clip_id, "Total Deviation (dB)", |p| p.td)
 }
 
 // Panel 4: Pattern Deviation (dB) - signed numbers, color coded
 pub fn draw_pd(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
+    if pd_suppressed(data) {
+        return draw_pd_suppressed(px, py, clip_id, "Pattern Deviation (dB)");
+    }
+    draw_deviation_values(data, px, py, clip_id, "Pattern Deviation (dB)", |p| p.pd)
+}
+
+fn draw_pd_suppressed(px: f32, py: f32, clip_id: &str, title: &str) -> String {
+    let inner_py = py + TITLE_H;
+    let mut body = rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0);
+    body.push_str(&centered_message(px, inner_py, &["MD worse than -20 dB.", "See the Total Deviation plot."]));
+    let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
+    s.push_str(&panel_title(px, py, title));
+    s.push_str(&group_clip(clip_id, &body));
+    s
+}
+
+// Probability plots - HFA dither symbols at each test point (dot = normal, black = p < 0.5%)
+fn draw_prob(
+    data: &DicomVfData,
+    px: f32,
+    py: f32,
+    clip_id: &str,
+    title: &str,
+    probability: fn(&VfPoint) -> Option<f32>,
+) -> String {
     let extent = data.horizontal_extent;
     let inner_py = py + TITLE_H;
-    let cr = cell_radius(extent);
-    let fs = (cr * 1.05).clamp(7.5, 13.0);
+    let size = cell_radius(extent) * 2.0 * PROB_SYMBOL_SCALE;
 
-    let mut body = String::new();
-    body.push_str(&rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0));
-
-    let has_pd = data.points.iter().any(|p| p.pd.is_some());
-    if has_pd {
-        body.push_str(&draw_grid(extent, px, inner_py));
-        for pt in &data.points {
-            if let Some(pd) = pt.pd {
-                let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, DIAG_SZ, extent);
-                let col = if pd < -4.0 { RED } else if pd < -2.0 { ORANGE } else { GREEN };
-                body.push_str(&txt(ppx, ppy, &format!("{pd:+.0}"), col, fs, "middle", "bold"));
-            }
+    let mut body = rect(px, inner_py, DIAG_SZ, DIAG_SZ, PAPER, 0.0);
+    body.push_str(&draw_grid(extent, px, inner_py, INK));
+    let mut d = String::new();
+    for pt in data.points.iter().filter(|p| !p.hidden_in_deviation) {
+        if let Some(p) = probability(pt) {
+            let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
+            let bitmap = Significance::from_percent(p).bitmap();
+            push_bitmap_path(&mut d, bitmap, ppx - size / 2.0, ppy - size / 2.0, size);
         }
-    } else {
-        body.push_str(&txt(px + DIAG_SZ / 2.0, inner_py + DIAG_SZ / 2.0, "No PD data", TEXT_DIM, 11.0, "middle", "normal"));
     }
+    body.push_str(&bitmap_path_element(&d));
 
     let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
-    s.push_str(&panel_title(px, py, "Pattern Deviation (dB)"));
+    s.push_str(&panel_title(px, py, title));
     s.push_str(&group_clip(clip_id, &body));
     s
 }
 
-// Map a probability p-value to a grayscale fill color.
-// DICOM stores probability as percentage (0-100 range).
-// Normal (p >= 5%): white; lower p = darker shades; p < 0.5%: black.
-fn prob_gray(p: Option<f32>) -> &'static str {
-    match p {
-        Some(p) if p <= 0.5 => "#000000",
-        Some(p) if p <= 1.0 => "#333333",
-        Some(p) if p <= 2.0 => "#666666",
-        Some(p) if p <= 5.0 => "#aaaaaa",
-        _                    => "#ffffff",
-    }
-}
-
-// Shared internals for probability diagram panels
-fn draw_prob_body(
-    points: &[VfPoint],
-    use_pd_p: bool,
-    extent: f32,
-    px: f32,
-    inner_py: f32,
-) -> String {
-    let cr = cell_radius(extent);
-
-    let mut body = String::new();
-    body.push_str(&rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0));
-
-    for pt in points {
-        let p_val = if use_pd_p { pt.pd_p } else { pt.td_p };
-        let fill = prob_gray(p_val);
-        let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, DIAG_SZ, extent);
-        body.push_str(&rect(ppx - cr, ppy - cr, cr * 2.0, cr * 2.0, fill, 0.0));
-    }
-
-    body.push_str(&draw_grid(extent, px, inner_py));
-    body
-}
-
-// Panel 5: TD Probability - grayscale squares (white=normal, black=p<0.5%)
+// Panel 5: TD Probability
 pub fn draw_td_prob(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
-    let inner_py = py + TITLE_H;
-    let body = draw_prob_body(&data.points, false, data.horizontal_extent, px, inner_py);
-
-    let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
-    s.push_str(&panel_title(px, py, "TD Probability"));
-    s.push_str(&group_clip(clip_id, &body));
-    s
+    draw_prob(data, px, py, clip_id, "TD Probability", |p| p.td_p)
 }
 
-// Panel 6: PD Probability - grayscale squares (white=normal, black=p<0.5%)
+// Panel 6: PD Probability
 pub fn draw_pd_prob(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
-    let inner_py = py + TITLE_H;
-    let body = draw_prob_body(&data.points, true, data.horizontal_extent, px, inner_py);
-
-    let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
-    s.push_str(&panel_title(px, py, "PD Probability"));
-    s.push_str(&group_clip(clip_id, &body));
-    s
+    if pd_suppressed(data) {
+        return draw_pd_suppressed(px, py, clip_id, "PD Probability");
+    }
+    draw_prob(data, px, py, clip_id, "PD Probability", |p| p.pd_p)
 }
 
 // Statistics panel (right column, spans all 3 rows)
@@ -356,16 +357,16 @@ pub fn draw_pd_prob(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> Stri
 pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f32) -> String {
     let mut s = rect(px, py, stats_w, stats_h, PANEL_BG, 4.0);
     s.push_str(&rect(px, py, stats_w, TITLE_H, PANEL_TITLE_BG, 4.0));
-    s.push_str(&txt(px + stats_w / 2.0, py + TITLE_H / 2.0, "Statistics", TEXT_LABEL, 11.0, "middle", "bold"));
+    s.push_str(&txt(px + stats_w / 2.0, py + TITLE_H / 2.0, "Statistics", TEXT_LABEL, 14.0, "middle", "bold"));
 
-    let mut ry = py + TITLE_H + 18.0;
-    let lh = 22.0;
+    let mut ry = py + TITLE_H + 22.0;
+    let lh = 27.0;
 
     macro_rules! row {
         ($label:expr, $val:expr, $col:expr) => {{
-            s.push_str(&line(px + 6.0, ry - 11.0, px + stats_w - 6.0, ry - 11.0, TEXT_DIM, 0.3));
-            s.push_str(&txt(px + 10.0, ry, $label, TEXT_DIM, 10.5, "start", "normal"));
-            s.push_str(&txt(px + stats_w - 10.0, ry, $val, $col, 10.5, "end", "bold"));
+            s.push_str(&line(px + 6.0, ry - 13.0, px + stats_w - 6.0, ry - 13.0, TEXT_DIM, 0.3));
+            s.push_str(&txt(px + 10.0, ry, $label, TEXT_DIM, 13.0, "start", "normal"));
+            s.push_str(&txt(px + stats_w - 10.0, ry, $val, $col, 13.0, "end", "bold"));
             ry += lh;
         }};
     }
@@ -407,7 +408,7 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
         || data.stimuli_count.is_some();
     if has_test_params {
         ry += 6.0;
-        s.push_str(&txt(px + stats_w / 2.0, ry, "Test Parameters", TEXT_LABEL, 10.0, "middle", "bold"));
+        s.push_str(&txt(px + stats_w / 2.0, ry, "Test Parameters", TEXT_LABEL, 13.0, "middle", "bold"));
         ry += lh;
 
         if let Some(size) = &data.stimulus_size {
@@ -424,7 +425,7 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
 
     // Reliability section
     ry += 6.0;
-    s.push_str(&txt(px + stats_w / 2.0, ry, "Reliability", TEXT_LABEL, 10.0, "middle", "bold"));
+    s.push_str(&txt(px + stats_w / 2.0, ry, "Reliability", TEXT_LABEL, 13.0, "middle", "bold"));
     ry += lh;
 
     // Fixation loss with fraction
@@ -501,6 +502,20 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
 
     if let Some(fix_method) = &data.fixation_method {
         row!("Fixation", fix_method.as_str(), TEXT_PRIMARY);
+    }
+
+    if !data.test_strategy.is_suprathreshold() {
+        ry += 6.0;
+        s.push_str(&txt(px + stats_w / 2.0, ry, "Probability Symbols", TEXT_LABEL, 13.0, "middle", "bold"));
+        ry += lh;
+        for sig in Significance::ALL_ABNORMAL {
+            let mut d = String::new();
+            push_bitmap_path(&mut d, sig.bitmap(), px + 12.0, ry - 9.0, 18.0);
+            s.push_str(&rect(px + 12.0, ry - 9.0, 18.0, 18.0, PAPER, 0.0));
+            s.push_str(&bitmap_path_element(&d));
+            s.push_str(&txt(px + 42.0, ry, sig.label(), TEXT_PRIMARY, 13.0, "start", "normal"));
+            ry += lh;
+        }
     }
 
     s
