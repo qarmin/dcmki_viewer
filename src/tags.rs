@@ -33,7 +33,8 @@ pub fn rebuild_filtered(all: &[TagItem], query: &str, mode: i32, collapsed: &Has
         match mode {
             1 => filter_advanced(all, query),
             2 => filter_full_contextual(all, query),
-            _ => all.iter()
+            _ => all
+                .iter()
                 .filter(|t| {
                     t.tag.to_lowercase().contains(query)
                         || t.name.to_lowercase().contains(query)
@@ -104,9 +105,7 @@ pub fn filter_full_contextual(all: &[TagItem], q: &str) -> Vec<TagItem> {
         .iter()
         .enumerate()
         .filter(|(_, t)| {
-            t.tag.to_lowercase().contains(q)
-                || t.name.to_lowercase().contains(q)
-                || t.value.to_lowercase().contains(q)
+            t.tag.to_lowercase().contains(q) || t.name.to_lowercase().contains(q) || t.value.to_lowercase().contains(q)
         })
         .map(|(i, _)| i)
         .collect();
@@ -122,7 +121,9 @@ pub fn filter_full_contextual(all: &[TagItem], q: &str) -> Vec<TagItem> {
                 let t = &all[j as usize];
                 if (t.is_item_header || t.is_sequence) && t.depth == needed_depth {
                     ancestors.push(j as usize);
-                    if needed_depth == 0 { break; }
+                    if needed_depth == 0 {
+                        break;
+                    }
                     needed_depth -= 1;
                 }
                 j -= 1;

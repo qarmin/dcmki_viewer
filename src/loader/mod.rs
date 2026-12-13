@@ -1,5 +1,6 @@
 mod dicom;
 mod pdf;
+mod pixel;
 mod types;
 
 use std::path::{Path, PathBuf};
@@ -10,12 +11,12 @@ use dicom_dictionary_std::{
     tags::{ENCAPSULATED_DOCUMENT, PIXEL_DATA, SOP_CLASS_UID},
     uids::OPHTHALMIC_VISUAL_FIELD_STATIC_PERIMETRY_MEASUREMENTS_STORAGE,
 };
-use image::DynamicImage;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 pub use types::{ContentKind, DirFileEntry, FileData, LazyPixelDecoder, TagEntry};
 
-
 use crate::error::AppError;
+
+const THUMBNAIL_SIDE: u32 = 80;
 
 fn truncate(s: String, max_chars: usize) -> String {
     if s.chars().count() > max_chars {
@@ -35,13 +36,10 @@ fn format_bytes(n: u64) -> String {
 }
 
 fn is_supported_file(path: &Path) -> bool {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_lowercase());
+    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
     match ext.as_deref() {
         Some("dcm") => true,
-        // No extension — could be a DICOM file (common in PACS exports).
+        // No extension - could be a DICOM file (common in PACS exports).
         // Check for the DICOM preamble magic bytes "DICM" at offset 128.
         None => has_dicom_preamble(path),
         _ => false,
@@ -51,7 +49,9 @@ fn is_supported_file(path: &Path) -> bool {
 /// Quick check: does the file start with the standard 128-byte preamble + "DICM"?
 fn has_dicom_preamble(path: &Path) -> bool {
     use std::io::Read;
-    let Ok(mut f) = std::fs::File::open(path) else { return false };
+    let Ok(mut f) = std::fs::File::open(path) else {
+        return false;
+    };
     let mut buf = [0u8; 132];
     if f.read_exact(&mut buf).is_err() {
         return false;
@@ -80,14 +80,14 @@ pub fn collect_file_paths(dir: &Path) -> Vec<PathBuf> {
     result
 }
 
-/// Read metadata (SOP class + content kind) for a single file — no pixel decoding.
+/// Read metadata (SOP class + content kind) for a single file - no pixel decoding.
 pub fn scan_single_file(path: &Path) -> DirFileEntry {
     let path_str = path.to_string_lossy().into_owned();
 
     if path
         .extension()
         .and_then(|e| e.to_str())
-        .map(|e| e.to_lowercase())
+        .map(str::to_lowercase)
         .as_deref()
         == Some("pdf")
     {
@@ -108,7 +108,7 @@ pub fn scan_single_file(path: &Path) -> DirFileEntry {
 
     let sop_uid: String = obj
         .get(SOP_CLASS_UID)
-        .and_then(|el| el.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|el| el.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .unwrap_or_default();
 
     let sop = if sop_uid.is_empty() {
@@ -139,18 +139,28 @@ pub fn scan_single_file(path: &Path) -> DirFileEntry {
     }
 }
 
-pub fn dynamic_image_to_slint(img: &DynamicImage) -> Image {
-    let rgba = img.to_rgba8();
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height());
+pub fn image_to_slint(img: &imagia::Image) -> Image {
+    let mut buffer = SharedPixelBuffer::<Rgba8Pixel>::new(img.width(), img.height());
+    if let Err(e) = img.write_rgba8(buffer.make_mut_bytes()) {
+        log::error!("convert frame: {e}");
+    }
     Image::from_rgba8(buffer)
 }
 
-/// Convert a DynamicImage to a small Slint thumbnail (max 80px tall).
-pub fn dynamic_image_to_thumbnail(img: &DynamicImage) -> Image {
-    let thumb = img.thumbnail(80, 80);
-    let rgba = thumb.to_rgba8();
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height());
-    Image::from_rgba8(buffer)
+/// Convert a frame to a small Slint thumbnail (fits 80x80).
+pub fn image_to_thumbnail(img: &imagia::Image) -> Image {
+    match img.resize_to_fit(THUMBNAIL_SIDE, THUMBNAIL_SIDE, imagia::ops::Filter::Bilinear) {
+        Ok(thumb) => image_to_slint(&thumb),
+        Err(e) => {
+            log::error!("thumbnail: {e}");
+            image_to_slint(img)
+        }
+    }
+}
+
+pub fn save_png(img: &imagia::Image, path: &Path) -> Result<(), String> {
+    let png = img.to_png().map_err(|e| e.to_string())?;
+    std::fs::write(path, png).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 pub fn load(path: &Path) -> Result<FileData, AppError> {

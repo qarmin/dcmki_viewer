@@ -1,17 +1,20 @@
 use crate::visual_field::{
     data::{DicomVfData, TestStrategy, VfPoint},
-    layout::{cell_radius, diag_margin, vf_to_px, DIAG_SZ, HEADER_H, TITLE_H},
     grayscale,
+    layout::{DIAG_SZ, HEADER_H, TITLE_H, cell_radius, diag_margin, vf_to_px},
     patterns::{Significance, TONES, bitmap_path_element, push_bitmap_path},
-    svg_helpers::{group_clip, line, rect, txt},
+    svg_helpers::{circle_outline, group_clip, line, rect, triangle_outline, txt},
 };
+
+const MARKER_RADIUS_PER_FONT: f32 = 0.4;
+const MARKER_STROKE: f32 = 1.2;
 
 #[derive(Clone, Copy)]
 enum SupraStatus {
-    NoDefect,       // ○  white  — seen at normal sensitivity
+    NoDefect,       // circle, white  — seen at normal sensitivity
     RelativeDefect, // X  gray   — seen only at max stimulus (sensitivity ≈ 0)
-    PossibleDefect, // ■  dark   — not seen, TwoZone (can't rule out absolute)
-    AbsoluteDefect, // ■  black  — not seen, ThreeZone / QuantifyDefects
+    PossibleDefect, // square, dark   — not seen, TwoZone (can't rule out absolute)
+    AbsoluteDefect, // square, black  — not seen, ThreeZone / QuantifyDefects
 }
 
 fn classify_suprathreshold(pt: &VfPoint, strategy: TestStrategy) -> SupraStatus {
@@ -29,15 +32,14 @@ fn classify_suprathreshold(pt: &VfPoint, strategy: TestStrategy) -> SupraStatus 
     }
 }
 
-
 /// Draw a suprathreshold point in the threshold panel.
-/// Returns SVG for the symbol: circle/X as text, solid rect for black squares.
+/// Returns SVG for the symbol: circle and triangle outlines, X as text, solid rect for black squares.
 fn supra_threshold_cell(ppx: f32, ppy: f32, cr: f32, fs: f32, status: SupraStatus, is_blind_spot: bool) -> String {
     if is_blind_spot {
-        return txt(ppx, ppy, "△", TEXT_DIM, fs, "middle", "normal");
+        return triangle_outline(ppx, ppy, fs * MARKER_RADIUS_PER_FONT, TEXT_DIM, MARKER_STROKE);
     }
     match status {
-        SupraStatus::NoDefect       => txt(ppx, ppy, "○", TEXT_PRIMARY, fs, "middle", "normal"),
+        SupraStatus::NoDefect => circle_outline(ppx, ppy, fs * MARKER_RADIUS_PER_FONT, TEXT_PRIMARY, MARKER_STROKE),
         SupraStatus::RelativeDefect => txt(ppx, ppy, "X", ORANGE, fs, "middle", "bold"),
         SupraStatus::PossibleDefect => rect(ppx - cr * 0.7, ppy - cr * 0.7, cr * 1.4, cr * 1.4, "#555555", 0.0),
         SupraStatus::AbsoluteDefect => rect(ppx - cr * 0.7, ppy - cr * 0.7, cr * 1.4, cr * 1.4, "#000000", 0.0),
@@ -73,9 +75,19 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     // Second line: device info + series description
     let mut sub_parts: Vec<&str> = Vec::new();
     let device_label = match (&data.manufacturer, &data.model_name) {
-        (Some(m), Some(model)) => { let l = format!("{m} {model}"); sub_parts.push(""); l }
-        (Some(m), None) => { sub_parts.push(""); m.clone() }
-        (None, Some(model)) => { sub_parts.push(""); model.clone() }
+        (Some(m), Some(model)) => {
+            let l = format!("{m} {model}");
+            sub_parts.push("");
+            l
+        }
+        (Some(m), None) => {
+            sub_parts.push("");
+            m.clone()
+        }
+        (None, Some(model)) => {
+            sub_parts.push("");
+            model.clone()
+        }
         _ => String::new(),
     };
     // Fix up: replace placeholder with actual ref
@@ -87,10 +99,18 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
         sub_parts.push(desc);
     }
     let sub_line = sub_parts.join(" | ");
-    if !sub_line.is_empty() {
-        s.push_str(&txt(16.0, 52.0, &sub_line, TEXT_LABEL, 12.5, "start", "normal"));
+    if sub_line.is_empty() {
+        s.push_str(&txt(
+            16.0,
+            52.0,
+            "Ophthalmic Perimetry",
+            TEXT_LABEL,
+            12.5,
+            "start",
+            "normal",
+        ));
     } else {
-        s.push_str(&txt(16.0, 52.0, "Ophthalmic Perimetry", TEXT_LABEL, 12.5, "start", "normal"));
+        s.push_str(&txt(16.0, 52.0, &sub_line, TEXT_LABEL, 12.5, "start", "normal"));
     }
 
     // Center: patient name + demographics
@@ -105,7 +125,15 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     if !demo_parts.is_empty() {
         name_line = format!("{} ({})", name_line, demo_parts.join(", "));
     }
-    s.push_str(&txt(svg_w / 2.0, 27.0, &name_line, TEXT_PRIMARY, 19.0, "middle", "bold"));
+    s.push_str(&txt(
+        svg_w / 2.0,
+        27.0,
+        &name_line,
+        TEXT_PRIMARY,
+        19.0,
+        "middle",
+        "bold",
+    ));
 
     // Date + DOB
     let mut date_parts: Vec<String> = Vec::new();
@@ -117,9 +145,13 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     }
     if !date_parts.is_empty() {
         s.push_str(&txt(
-            svg_w / 2.0, 52.0,
+            svg_w / 2.0,
+            52.0,
             &date_parts.join("  |  "),
-            TEXT_DIM, 12.5, "middle", "normal",
+            TEXT_DIM,
+            12.5,
+            "middle",
+            "normal",
         ));
     }
 
@@ -132,7 +164,11 @@ pub fn draw_header(data: &DicomVfData, svg_w: f32) -> String {
     };
     if !eye_label.is_empty() {
         let bx = svg_w - 170.0;
-        let bc = if eye_label.contains("Right") { "#1a3a8a" } else { "#8a2a1a" };
+        let bc = if eye_label.contains("Right") {
+            "#1a3a8a"
+        } else {
+            "#8a2a1a"
+        };
         s.push_str(&rect(bx, 16.0, 160.0, 38.0, bc, 6.0));
         s.push_str(&txt(bx + 80.0, 35.0, eye_label, "#ffffff", 13.5, "middle", "bold"));
     }
@@ -168,7 +204,15 @@ fn draw_grid(extent: f32, px: f32, inner_py: f32, color: &str) -> String {
 
 fn panel_title(px: f32, py: f32, label: &str) -> String {
     let mut s = rect(px, py, DIAG_SZ, TITLE_H, PANEL_TITLE_BG, 4.0);
-    s.push_str(&txt(px + DIAG_SZ / 2.0, py + TITLE_H / 2.0, label, TEXT_LABEL, 14.0, "middle", "bold"));
+    s.push_str(&txt(
+        px + DIAG_SZ / 2.0,
+        py + TITLE_H / 2.0,
+        label,
+        TEXT_LABEL,
+        14.0,
+        "middle",
+        "bold",
+    ));
     s
 }
 
@@ -198,7 +242,7 @@ pub fn draw_threshold(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> St
         for pt in &data.points {
             let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
             if pt.is_blind_spot {
-                body.push_str(&txt(ppx, ppy, "△", TEXT_DIM, fs, "middle", "normal"));
+                body.push_str(&triangle_outline(ppx, ppy, fs * MARKER_RADIUS_PER_FONT, TEXT_DIM, MARKER_STROKE));
             } else if !pt.seen {
                 body.push_str(&txt(ppx, ppy, "<0", RED, fs, "middle", "bold"));
             } else if let Some(s) = pt.sensitivity {
@@ -247,7 +291,17 @@ fn centered_message(px: f32, inner_py: f32, lines: &[&str]) -> String {
     lines
         .iter()
         .enumerate()
-        .map(|(i, l)| txt(px + DIAG_SZ / 2.0, top + i as f32 * 22.0, l, TEXT_DIM, 16.0, "middle", "normal"))
+        .map(|(i, l)| {
+            txt(
+                px + DIAG_SZ / 2.0,
+                top + i as f32 * 22.0,
+                l,
+                TEXT_DIM,
+                16.0,
+                "middle",
+                "normal",
+            )
+        })
         .collect()
 }
 
@@ -270,7 +324,13 @@ fn draw_deviation_values(
         for pt in data.points.iter().filter(|p| !p.hidden_in_deviation) {
             if let Some(dev) = value(pt) {
                 let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
-                let col = if dev < -4.0 { RED } else if dev < -2.0 { ORANGE } else { GREEN };
+                let col = if dev < -4.0 {
+                    RED
+                } else if dev < -2.0 {
+                    ORANGE
+                } else {
+                    GREEN
+                };
                 body.push_str(&txt(ppx, ppy, &format!("{dev:+.0}"), col, fs, "middle", "bold"));
             }
         }
@@ -300,7 +360,11 @@ pub fn draw_pd(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> String {
 fn draw_pd_suppressed(px: f32, py: f32, clip_id: &str, title: &str) -> String {
     let inner_py = py + TITLE_H;
     let mut body = rect(px, inner_py, DIAG_SZ, DIAG_SZ, PANEL_BG, 0.0);
-    body.push_str(&centered_message(px, inner_py, &["MD worse than -20 dB.", "See the Total Deviation plot."]));
+    body.push_str(&centered_message(
+        px,
+        inner_py,
+        &["MD worse than -20 dB.", "See the Total Deviation plot."],
+    ));
     let mut s = rect(px, py, DIAG_SZ, panel_h(), PANEL_BG, 4.0);
     s.push_str(&panel_title(px, py, title));
     s.push_str(&group_clip(clip_id, &body));
@@ -352,12 +416,23 @@ pub fn draw_pd_prob(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> Stri
 }
 
 // Statistics panel (right column, spans all 3 rows)
-#[expect(clippy::allow_attributes, reason = "row! macro increments ry; last invocation unused")]
+#[expect(
+    clippy::allow_attributes,
+    reason = "row! macro increments ry; last invocation unused"
+)]
 #[allow(unused_assignments)]
 pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f32) -> String {
     let mut s = rect(px, py, stats_w, stats_h, PANEL_BG, 4.0);
     s.push_str(&rect(px, py, stats_w, TITLE_H, PANEL_TITLE_BG, 4.0));
-    s.push_str(&txt(px + stats_w / 2.0, py + TITLE_H / 2.0, "Statistics", TEXT_LABEL, 14.0, "middle", "bold"));
+    s.push_str(&txt(
+        px + stats_w / 2.0,
+        py + TITLE_H / 2.0,
+        "Statistics",
+        TEXT_LABEL,
+        14.0,
+        "middle",
+        "bold",
+    ));
 
     let mut ry = py + TITLE_H + 22.0;
     let lh = 27.0;
@@ -403,12 +478,19 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
     }
 
     // Test parameters section
-    let has_test_params = data.stimulus_size.is_some()
-        || data.background_luminance.is_some()
-        || data.stimuli_count.is_some();
+    let has_test_params =
+        data.stimulus_size.is_some() || data.background_luminance.is_some() || data.stimuli_count.is_some();
     if has_test_params {
         ry += 6.0;
-        s.push_str(&txt(px + stats_w / 2.0, ry, "Test Parameters", TEXT_LABEL, 13.0, "middle", "bold"));
+        s.push_str(&txt(
+            px + stats_w / 2.0,
+            ry,
+            "Test Parameters",
+            TEXT_LABEL,
+            13.0,
+            "middle",
+            "bold",
+        ));
         ry += lh;
 
         if let Some(size) = &data.stimulus_size {
@@ -418,14 +500,24 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
             row!("Background", &format!("{bg:.0} cd/m\u{b2}"), TEXT_PRIMARY);
         }
         if let Some(count) = data.stimuli_count {
-            let retested = data.stimuli_retested.map_or(String::new(), |r| format!(" ({r} retested)"));
+            let retested = data
+                .stimuli_retested
+                .map_or(String::new(), |r| format!(" ({r} retested)"));
             row!("Stimuli", &format!("{count}{retested}"), TEXT_PRIMARY);
         }
     }
 
     // Reliability section
     ry += 6.0;
-    s.push_str(&txt(px + stats_w / 2.0, ry, "Reliability", TEXT_LABEL, 13.0, "middle", "bold"));
+    s.push_str(&txt(
+        px + stats_w / 2.0,
+        ry,
+        "Reliability",
+        TEXT_LABEL,
+        13.0,
+        "middle",
+        "bold",
+    ));
     ry += lh;
 
     // Fixation loss with fraction
@@ -453,24 +545,26 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
     // False Positives with fraction
     let fp_s = match (data.fp_quantity, data.fp_catch_trials) {
         (Some(q), Some(t)) => {
-            let pct = data.false_pos.map(|v| format!(" ({:.0}%)", v * 100.0)).unwrap_or_default();
+            let pct = data
+                .false_pos
+                .map(|v| format!(" ({:.0}%)", v * 100.0))
+                .unwrap_or_default();
             format!("{q}/{t}{pct}")
         }
-        _ => data
-            .false_pos
-            .map(|v| format!("{:.0}%", v * 100.0))
-            .unwrap_or_else(|| match data.fp_flag {
+        _ => data.false_pos.map_or_else(
+            || match data.fp_flag {
                 Some(true) => "EXCESSIVE".into(),
                 Some(false) => "OK".into(),
                 None => "N/A".into(),
-            }),
+            },
+            |v| format!("{:.0}%", v * 100.0),
+        ),
     };
     let fp_c = match (data.false_pos, data.fp_flag) {
         (Some(v), _) if v > 0.25 => RED,
         (Some(v), _) if v > 0.15 => ORANGE,
-        (Some(_), _) => GREEN,
+        (Some(_), _) | (_, Some(false)) => GREEN,
         (_, Some(true)) => RED,
-        (_, Some(false)) => GREEN,
         _ => TEXT_DIM,
     };
     row!("False Pos", &fp_s, fp_c);
@@ -478,24 +572,26 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
     // False Negatives with fraction
     let fn_s = match (data.fn_quantity, data.fn_catch_trials) {
         (Some(q), Some(t)) => {
-            let pct = data.false_neg.map(|v| format!(" ({:.0}%)", v * 100.0)).unwrap_or_default();
+            let pct = data
+                .false_neg
+                .map(|v| format!(" ({:.0}%)", v * 100.0))
+                .unwrap_or_default();
             format!("{q}/{t}{pct}")
         }
-        _ => data
-            .false_neg
-            .map(|v| format!("{:.0}%", v * 100.0))
-            .unwrap_or_else(|| match data.fn_flag {
+        _ => data.false_neg.map_or_else(
+            || match data.fn_flag {
                 Some(true) => "EXCESSIVE".into(),
                 Some(false) => "OK".into(),
                 None => "N/A".into(),
-            }),
+            },
+            |v| format!("{:.0}%", v * 100.0),
+        ),
     };
     let fn_c = match (data.false_neg, data.fn_flag) {
         (Some(v), _) if v > 0.33 => RED,
         (Some(v), _) if v > 0.20 => ORANGE,
-        (Some(_), _) => GREEN,
+        (Some(_), _) | (_, Some(false)) => GREEN,
         (_, Some(true)) => RED,
-        (_, Some(false)) => GREEN,
         _ => TEXT_DIM,
     };
     row!("False Neg", &fn_s, fn_c);
@@ -506,7 +602,15 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
 
     if !data.test_strategy.is_suprathreshold() {
         ry += 6.0;
-        s.push_str(&txt(px + stats_w / 2.0, ry, "Probability Symbols", TEXT_LABEL, 13.0, "middle", "bold"));
+        s.push_str(&txt(
+            px + stats_w / 2.0,
+            ry,
+            "Probability Symbols",
+            TEXT_LABEL,
+            13.0,
+            "middle",
+            "bold",
+        ));
         ry += lh;
         for sig in Significance::ALL_ABNORMAL {
             let mut d = String::new();
@@ -520,6 +624,3 @@ pub fn draw_stats(data: &DicomVfData, px: f32, py: f32, stats_w: f32, stats_h: f
 
     s
 }
-
-
-

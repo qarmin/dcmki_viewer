@@ -11,3 +11,5 @@ ee2
 ee3
 *.data
 *.gz
+core.[0-9]*
+tmp/

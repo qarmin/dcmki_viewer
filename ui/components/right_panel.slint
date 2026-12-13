@@ -40,17 +40,20 @@ export component RightPanel inherits Rectangle {
             }
 
             Button {
-                text: "💾";
+                icon: @image-url("../icons/save.svg");
+                colorize-icon: true;
                 clicked => { root.export-tags(); }
             }
 
             Button {
-                text: "▶▶";
+                icon: @image-url("../icons/chevrons-right.svg");
+                colorize-icon: true;
                 clicked => { root.collapse-all(); }
             }
 
             Button {
-                text: "▼▼";
+                icon: @image-url("../icons/chevrons-down.svg");
+                colorize-icon: true;
                 clicked => { root.expand-all(); }
             }
         }
@@ -145,12 +148,13 @@ export component RightPanel inherits Rectangle {
                     padding-top: 8px;
                     spacing: 4px;
 
-                    Text {
-                        width: 16px;
-                        text: tag.is-collapsed ? "▶" : "▼";
-                        font-size: 11px;
-                        color: tag.is-private ? #e0af68 : (tag.depth <= 0 ? #7aa2f7 : (tag.depth <= 2 ? #73daca : (tag.depth <= 4 ? #bb9af7 : #7dcfff)));
-                        vertical-alignment: top;
+                    Image {
+                        width: 12px;
+                        height: 12px;
+                        y: 3px;
+                        source: @image-url("../icons/chevron-right.svg");
+                        transform-rotation: tag.is-collapsed ? 0deg : 90deg;
+                        colorize: tag.is-private ? #e0af68 : (tag.depth <= 0 ? #7aa2f7 : (tag.depth <= 2 ? #73daca : (tag.depth <= 4 ? #bb9af7 : #7dcfff)));
                     }
 
                     VerticalLayout {

@@ -4,8 +4,8 @@
 use std::{cell::RefCell, collections::HashSet, env, path::Path, rc::Rc};
 
 use arboard::Clipboard;
-use image::DynamicImage;
 use handsome_logger::{ColorChoice, ConfigBuilder, TermLogger, TerminalMode};
+use imagia::Image as Frame;
 use log::{Record, error};
 use slint::{ModelRc, SharedString, Timer, VecModel};
 
@@ -17,7 +17,7 @@ mod visual_field;
 
 use error::AppError;
 use file_ops::{apply_directory_async, dir_entry_to_file_item, filter_dir_entries, load_and_apply, with_group_headers};
-use loader::dynamic_image_to_slint;
+use loader::image_to_slint;
 use tags::{copy_to_clipboard, format_branch, rebuild_filtered};
 
 slint::include_modules!();
@@ -25,7 +25,6 @@ slint::include_modules!();
 fn filter_log(record: &Record) -> bool {
     match record.module_path() {
         Some(path) if path.starts_with("dcmki_viewer") => true,
-        Some(path) if path.starts_with("dicom_pixeldata") => record.level() <= log::Level::Error,
         Some(_) => record.level() <= log::Level::Warn,
         None => true,
     }
@@ -63,9 +62,7 @@ fn open_url(url: &str) {
 }
 
 fn main() -> Result<(), AppError> {
-    let config = ConfigBuilder::default()
-        .set_message_filtering(Some(filter_log))
-        .build();
+    let config = ConfigBuilder::default().set_message_filtering(Some(filter_log)).build();
     let _ = TermLogger::init(config, TerminalMode::Mixed, ColorChoice::Auto);
     let args: Vec<String> = env::args().collect();
 
@@ -83,7 +80,7 @@ fn main() -> Result<(), AppError> {
 
     let all_tags_store: Rc<RefCell<Vec<TagItem>>> = Rc::new(RefCell::new(Vec::new()));
     let all_entries_store: Rc<RefCell<Vec<loader::TagEntry>>> = Rc::new(RefCell::new(Vec::new()));
-    let all_frames_store: Rc<RefCell<Vec<DynamicImage>>> = Rc::new(RefCell::new(Vec::new()));
+    let all_frames_store: Rc<RefCell<Vec<Frame>>> = Rc::new(RefCell::new(Vec::new()));
     let all_dir_entries_store: Rc<RefCell<Vec<loader::DirFileEntry>>> = Rc::new(RefCell::new(Vec::new()));
     let collapsed_store: Rc<RefCell<HashSet<i32>>> = Rc::new(RefCell::new(HashSet::new()));
     let search_state: Rc<RefCell<(String, i32)>> = Rc::new(RefCell::new((String::new(), 0)));
@@ -94,26 +91,28 @@ fn main() -> Result<(), AppError> {
     // Keep Clipboard alive so X11 background thread keeps serving requests.
     let clipboard: Rc<RefCell<Option<Clipboard>>> = Rc::new(RefCell::new(Clipboard::new().ok()));
 
-    // Frame navigation — for preloaded frames use the store; for lazy DICOM decode on demand.
+    // Frame navigation - for preloaded frames use the store; for lazy DICOM decode on demand.
     {
         let window_weak = window.as_weak();
         let frames_rc = all_frames_store.clone();
         let lazy_rc = lazy_decoder_store.clone();
         window.on_frame_selected(move |idx: i32| {
             let Some(w) = window_weak.upgrade() else { return };
-            if idx < 0 { return; }
+            if idx < 0 {
+                return;
+            }
             // Try lazy decoder first.
             if let Some(decoder) = lazy_rc.borrow().as_ref() {
                 if let Some(img) = decoder.decode_frame(idx as u32) {
-                    w.set_current_image(dynamic_image_to_slint(&img));
-                    // img is dropped here — only one decoded frame lives at a time.
+                    w.set_current_image(image_to_slint(&img));
+                    // img is dropped here - only one decoded frame lives at a time.
                 }
                 return;
             }
             // Fallback: preloaded frames.
             let frames = frames_rc.borrow();
             if let Some(img) = frames.get(idx as usize) {
-                w.set_current_image(dynamic_image_to_slint(img));
+                w.set_current_image(image_to_slint(img));
             }
         });
     }
@@ -162,7 +161,15 @@ fn main() -> Result<(), AppError> {
                     .pick_file()
             {
                 w.set_dir_mode(false);
-                load_and_apply(&path, &w, &tags_store, &entries_store, &frames_store, &lazy_store, &collapsed);
+                load_and_apply(
+                    &path,
+                    &w,
+                    &tags_store,
+                    &entries_store,
+                    &frames_store,
+                    &lazy_store,
+                    &collapsed,
+                );
                 w.set_tag_search_text(SharedString::from(""));
                 *search_state.borrow_mut() = (String::new(), 0);
             }
@@ -369,7 +376,9 @@ fn main() -> Result<(), AppError> {
         window.on_save_current_frame(move || {
             if let Some(w) = window_weak.upgrade() {
                 let idx = w.get_current_frame_index();
-                if idx < 0 { return; }
+                if idx < 0 {
+                    return;
+                }
                 // Try lazy decoder first
                 let img = if let Some(decoder) = lazy_store.borrow().as_ref() {
                     decoder.decode_frame(idx as u32)
@@ -381,7 +390,7 @@ fn main() -> Result<(), AppError> {
                         .add_filter("PNG image", &["png"])
                         .set_file_name("frame.png")
                         .save_file()
-                    && let Err(e) = img.save(&path)
+                    && let Err(e) = loader::save_png(&img, &path)
                 {
                     error!("Save frame error: {e}");
                 }
@@ -402,7 +411,9 @@ fn main() -> Result<(), AppError> {
             } else {
                 frames.len()
             };
-            if count == 0 { return; }
+            if count == 0 {
+                return;
+            }
 
             if count == 1 {
                 let img = if is_lazy {
@@ -415,7 +426,7 @@ fn main() -> Result<(), AppError> {
                         .add_filter("PNG image", &["png"])
                         .set_file_name("frame.png")
                         .save_file()
-                    && let Err(e) = img.save(&path)
+                    && let Err(e) = loader::save_png(&img, &path)
                 {
                     error!("Save error: {e}");
                 }
@@ -428,7 +439,7 @@ fn main() -> Result<(), AppError> {
                     };
                     if let Some(img) = img {
                         let path = dir.join(format!("frame_{:04}.png", i + 1));
-                        if let Err(e) = img.save(&path) {
+                        if let Err(e) = loader::save_png(&img, &path) {
                             error!("Save frame {i} error: {e}");
                         }
                     }

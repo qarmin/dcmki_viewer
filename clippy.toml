@@ -1,9 +1,10 @@
-msrv = "1.89.0"
+# Same as `rust-version` in Cargo.toml: the current stable Rust minus 3 (1.99 -> 1.96).
+msrv = "1.96"
 allow-indexing-slicing-in-tests = true
 allow-unwrap-in-tests = true
-allow-print-in-tests = true
 avoid-breaking-exported-api = false
 
+allow-print-in-tests = true
 disallowed-methods = [
     { path = "dicom::object::InMemDicomObject::element", reason = "Uses heavy backtrace capturing on error, use .get() instead" },
     { path = "dicom::object::InMemDicomObject::element_opt", reason = "Uses heavy backtrace capturing on error, use .get() instead" },
