@@ -46,9 +46,6 @@ jobs:
           ln -sf ~/.cargo/zig-x86_64-linux-0.16.0/zig ~/.cargo/bin/zig
           cargo install cargo-zigbuild --locked
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.name }}
 
       - name: Build
         shell: bash

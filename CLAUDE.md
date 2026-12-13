@@ -15,11 +15,6 @@ Lightweight DICOM viewer for quickly previewing files: images, PDFs and DICOM ta
 - `docs/ARCHITECTURE.md` modules, data flow and formats; read before touching more than one module.
 - `docs/EXTERNAL_DEPS.md` problems in external projects, workarounds and their status; add an entry as soon as you hit one.
 
-## Rules
+## Workflow
 
-- Talk to the user in Polish, times in Europe/Warsaw. Everything in the repository (code, comments, docs, commit messages, scripts) is in English.
-- After each change run `just fix-noformat` (clippy autofix without formatting) and check only what the change touches; `just fix` (with formatting) and `just lint` before a commit. Full test suites only when asked. Long recipes record their duration in `tmp/logs/timings.tsv` through `scripts/timed.sh`.
-- Lints come from `Cargo.toml` (`pedantic` and `nursery` groups plus selected restriction lints), formatting from `.rustfmt.toml` (`cargo +nightly fmt`). `unwrap` only in tests; suppress a lint only with `#[expect(lint, reason = "...")]`.
-- Always the newest dependencies (`cargo add`, `just upgrade`). Logs go to stderr, stdout is for program output.
-- Plain hyphen `-` only, never em or en dashes. Comments only for a non-obvious why. No hard-wrapped prose. Files up to ~500 lines.
-- `tmp/` is ignored scratch space (scripts, logs, results); everything worth keeping goes to `docs/`. Commit locally after each finished unit of work, never push without being asked.
+Global rules apply. While editing run `just fix-noformat` and check only what the change touches; `just fix` and `just lint` before a commit. Lints come from `Cargo.toml` (suppress only with `#[expect(lint, reason = "...")]`).
