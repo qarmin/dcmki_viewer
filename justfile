@@ -112,7 +112,7 @@ fix-noformat:
 # checks only: formatting and clippy as errors
 [group('fix')]
 lint:
-    scripts/timed.sh lint cargo +nightly fmt --all --check
+    scripts/timed.sh lint cargo fmt --all --check
     scripts/timed.sh lint cargo clippy --workspace --all-features --all-targets -- -D warnings
 
 [group('test')]

@@ -1,5 +1,8 @@
 use hayro::{
-    PixmapSettings, RenderCache, RenderSettings, hayro_interpret::InterpreterSettings, hayro_syntax::Pdf, render,
+    PixmapSettings, RenderCache, RenderSettings,
+    hayro_interpret::InterpreterSettings,
+    hayro_syntax::Pdf,
+    render,
     vello_cpu::{color::palette::css::WHITE, peniko::ImageAlphaType},
 };
 use imagia::{ColorType, Image};
