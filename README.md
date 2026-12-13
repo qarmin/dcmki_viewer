@@ -34,3 +34,8 @@ MIT
 ---
 
 > **Note:** this project was developed with AI assistance (GitHub Copilot / Claude).
+
+## Documentation
+
+- [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- [`docs/TODO.md`](docs/TODO.md)

@@ -3,36 +3,23 @@ use dicom::{
     object::InMemDicomObject,
 };
 use dicom_dictionary_std::tags::{
-    AGE_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE,
-    AGE_CORRECTED_SENSITIVITY_DEVIATION_VALUE,
-    BACKGROUND_LUMINANCE,
-    BLIND_SPOT_X_COORDINATE, BLIND_SPOT_Y_COORDINATE,
-    CODE_MEANING, CODE_VALUE, CODING_SCHEME_DESIGNATOR,
-    CORRECTED_LOCALIZED_DEVIATION_FROM_NORMAL,
-    EXCESSIVE_FALSE_NEGATIVES, EXCESSIVE_FALSE_POSITIVES, EXCESSIVE_FIXATION_LOSSES,
-    FALSE_NEGATIVES_ESTIMATE, FALSE_NEGATIVES_QUANTITY,
-    FALSE_POSITIVES_ESTIMATE, FALSE_POSITIVES_QUANTITY,
-    FIXATION_CHECKED_QUANTITY, FIXATION_MONITORING_CODE_SEQUENCE,
-    FIXATION_SEQUENCE, FOVEAL_SENSITIVITY,
-    GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE,
-    GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_VALUE,
-    GLOBAL_DEVIATION_FROM_NORMAL, IMAGE_LATERALITY, LATERALITY,
-    LOCALIZED_DEVIATION_FROM_NORMAL, MANUFACTURER, MANUFACTURER_MODEL_NAME,
-    MEASUREMENT_LATERALITY,
-    NEGATIVE_CATCH_TRIALS_QUANTITY, NUMBER_OF_VISUAL_STIMULI,
-    PATIENT_AGE, PATIENT_BIRTH_DATE, PATIENT_NAME, PATIENT_NOT_PROPERLY_FIXATED_QUANTITY,
-    PATIENT_SEX,
-    PERFORMED_PROTOCOL_CODE_SEQUENCE, POSITIVE_CATCH_TRIALS_QUANTITY, RESULTS_NORMALS_SEQUENCE,
-    SENSITIVITY_VALUE, SERIES_DESCRIPTION,
-    STIMULI_RETESTING_QUANTITY, STIMULUS_AREA, STIMULUS_RESULTS, STUDY_DATE,
-    VISUAL_FIELD_HORIZONTAL_EXTENT, VISUAL_FIELD_MEAN_SENSITIVITY,
-    VISUAL_FIELD_TEST_DURATION,
-    VISUAL_FIELD_TEST_POINT_NORMALS_SEQUENCE,
-    VISUAL_FIELD_TEST_POINT_SEQUENCE, VISUAL_FIELD_TEST_POINT_X_COORDINATE,
-    VISUAL_FIELD_TEST_POINT_Y_COORDINATE,
+    AGE_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE, AGE_CORRECTED_SENSITIVITY_DEVIATION_VALUE,
+    BACKGROUND_LUMINANCE, BLIND_SPOT_X_COORDINATE, BLIND_SPOT_Y_COORDINATE, CODE_MEANING, CODE_VALUE,
+    CODING_SCHEME_DESIGNATOR, CORRECTED_LOCALIZED_DEVIATION_FROM_NORMAL, EXCESSIVE_FALSE_NEGATIVES,
+    EXCESSIVE_FALSE_POSITIVES, EXCESSIVE_FIXATION_LOSSES, FALSE_NEGATIVES_ESTIMATE, FALSE_NEGATIVES_QUANTITY,
+    FALSE_POSITIVES_ESTIMATE, FALSE_POSITIVES_QUANTITY, FIXATION_CHECKED_QUANTITY, FIXATION_MONITORING_CODE_SEQUENCE,
+    FIXATION_SEQUENCE, FOVEAL_SENSITIVITY, GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE,
+    GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_VALUE, GLOBAL_DEVIATION_FROM_NORMAL, IMAGE_LATERALITY,
+    LATERALITY, LOCALIZED_DEVIATION_FROM_NORMAL, MANUFACTURER, MANUFACTURER_MODEL_NAME, MEASUREMENT_LATERALITY,
+    NEGATIVE_CATCH_TRIALS_QUANTITY, NUMBER_OF_VISUAL_STIMULI, PATIENT_AGE, PATIENT_BIRTH_DATE, PATIENT_NAME,
+    PATIENT_NOT_PROPERLY_FIXATED_QUANTITY, PATIENT_SEX, PERFORMED_PROTOCOL_CODE_SEQUENCE,
+    POSITIVE_CATCH_TRIALS_QUANTITY, RESULTS_NORMALS_SEQUENCE, SENSITIVITY_VALUE, SERIES_DESCRIPTION,
+    STIMULI_RETESTING_QUANTITY, STIMULUS_AREA, STIMULUS_RESULTS, STUDY_DATE, VISUAL_FIELD_HORIZONTAL_EXTENT,
+    VISUAL_FIELD_MEAN_SENSITIVITY, VISUAL_FIELD_TEST_DURATION, VISUAL_FIELD_TEST_POINT_NORMALS_SEQUENCE,
+    VISUAL_FIELD_TEST_POINT_SEQUENCE, VISUAL_FIELD_TEST_POINT_X_COORDINATE, VISUAL_FIELD_TEST_POINT_Y_COORDINATE,
 };
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TestStrategy {
     Threshold,
     TwoZone,
@@ -52,7 +39,7 @@ pub struct VfPoint {
     /// Sensitivity in dB. None when "NOT SEEN" or suprathreshold test.
     pub sensitivity: Option<f32>,
     pub seen: bool,
-    /// Raw DICOM StimulusResults value (e.g. "SEEN", "NOT SEEN", "NORMAL", "RELATIVE DEFECT").
+    /// Raw DICOM `StimulusResults` value (e.g. "SEEN", "NOT SEEN", "NORMAL", "RELATIVE DEFECT").
     /// Kept for potential diagnostic display.
     #[expect(dead_code)]
     pub stimulus_result: String,
@@ -111,7 +98,7 @@ pub struct DicomVfData {
     pub model_name: Option<String>,
     /// Series description (e.g. "OD: 30-2, Standard")
     pub series_description: Option<String>,
-    /// Goldmann stimulus size (I-V) derived from StimulusArea
+    /// Goldmann stimulus size (I-V) derived from `StimulusArea`
     pub stimulus_size: Option<String>,
     /// Background luminance in cd/m²
     pub background_luminance: Option<f32>,
@@ -121,13 +108,13 @@ pub struct DicomVfData {
 
 fn read_fl(obj: &InMemDicomObject, tag: Tag) -> Option<f32> {
     obj.get(tag)
-        .and_then(|e| e.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|e| e.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .and_then(|s| s.trim().parse::<f32>().ok())
 }
 
 fn read_us(obj: &InMemDicomObject, tag: Tag) -> Option<u16> {
     obj.get(tag)
-        .and_then(|e| e.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|e| e.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .and_then(|s| s.trim().parse::<u16>().ok())
 }
 
@@ -138,18 +125,16 @@ fn read_str(obj: &InMemDicomObject, tag: Tag) -> Option<String> {
 }
 
 /// Read the first item of a nested sequence and call `f` on it.
-fn first_seq_item<T>(
-    obj: &InMemDicomObject,
-    seq_tag: Tag,
-    f: impl Fn(&InMemDicomObject) -> T,
-) -> Option<T> {
+fn first_seq_item<T>(obj: &InMemDicomObject, seq_tag: Tag, f: impl Fn(&InMemDicomObject) -> T) -> Option<T> {
     let elem = obj.get(seq_tag)?;
-    let Value::Sequence(seq) = elem.value() else { return None; };
+    let Value::Sequence(seq) = elem.value() else {
+        return None;
+    };
     let item = seq.items().first()?;
     Some(f(item))
 }
 
-/// Detect test strategy from PerformedProtocolCodeSequence.
+/// Detect test strategy from `PerformedProtocolCodeSequence`.
 /// Looks for DCM-coded items with known suprathreshold codes.
 fn extract_test_strategy(obj: &InMemDicomObject) -> TestStrategy {
     let Some(seq_elem) = obj.get(PERFORMED_PROTOCOL_CODE_SEQUENCE) else {
@@ -211,53 +196,81 @@ fn extract_vf_points(obj: &InMemDicomObject) -> Vec<VfPoint> {
             let td_p = normals_item_td
                 .and_then(|(_, _, v, _)| v)
                 .or_else(|| read_fl(item, AGE_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE));
-            let pd_p = normals_item_td
-                .and_then(|(_, _, _, v)| v)
-                .or_else(|| read_fl(item, GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE));
+            let pd_p = normals_item_td.and_then(|(_, _, _, v)| v).or_else(|| {
+                read_fl(
+                    item,
+                    GENERALIZED_DEFECT_CORRECTED_SENSITIVITY_DEVIATION_PROBABILITY_VALUE,
+                )
+            });
 
-            Some(VfPoint { x, y, sensitivity, seen, stimulus_result, is_blind_spot: false, hidden_in_deviation: false, td, pd, td_p, pd_p })
+            Some(VfPoint {
+                x,
+                y,
+                sensitivity,
+                seen,
+                stimulus_result,
+                is_blind_spot: false,
+                hidden_in_deviation: false,
+                td,
+                pd,
+                td_p,
+                pd_p,
+            })
         })
         .collect()
 }
 
 fn parse_date(raw: &str) -> String {
     if raw.len() == 8 && raw.chars().all(|c| c.is_ascii_digit()) {
-        format!("{}-{}-{}", &raw[..4], &raw[4..6], &raw[6..8])
+        let (year, rest) = raw.split_at(4);
+        let (month, day) = rest.split_at(2);
+        format!("{year}-{month}-{day}")
     } else {
         raw.to_owned()
     }
 }
 
-/// Extract fixation monitoring method from FixationSequence → FixationMonitoringCodeSequence → CodeMeaning.
+/// Extract fixation monitoring method from `FixationSequence` → `FixationMonitoringCodeSequence` → `CodeMeaning`.
 fn extract_fixation_method(obj: &InMemDicomObject) -> Option<String> {
     let fix_seq_elem = obj.get(FIXATION_SEQUENCE)?;
-    let Value::Sequence(fix_seq) = fix_seq_elem.value() else { return None; };
+    let Value::Sequence(fix_seq) = fix_seq_elem.value() else {
+        return None;
+    };
     let fix_item = fix_seq.items().first()?;
     let mon_seq_elem = fix_item.get(FIXATION_MONITORING_CODE_SEQUENCE)?;
-    let Value::Sequence(mon_seq) = mon_seq_elem.value() else { return None; };
+    let Value::Sequence(mon_seq) = mon_seq_elem.value() else {
+        return None;
+    };
     let mon_item = mon_seq.items().first()?;
     read_str(mon_item, CODE_MEANING)
 }
 
-/// Convert StimulusArea (mm²) to Goldmann size label.
+/// Convert `StimulusArea` (mm²) to Goldmann size label.
 fn goldmann_size(area_mm2: f32) -> &'static str {
     // Standard Goldmann sizes (diameter → area):
     // I: 0.25mm → 0.049 mm²,  II: 0.5mm → 0.196 mm²,  III: 0.43° ≈ 0.146 mm² (most common)
     // IV: 2mm → 3.14 mm²,     V: 4mm → 12.57 mm²
-    if area_mm2 < 0.1 { "I" }
-    else if area_mm2 < 0.18 { "III" }
-    else if area_mm2 < 1.0 { "II" }  // some devices encode II differently
-    else if area_mm2 < 8.0 { "IV" }
-    else { "V" }
+    if area_mm2 < 0.1 {
+        "I"
+    } else if area_mm2 < 0.18 {
+        "III"
+    } else if area_mm2 < 1.0 {
+        "II"
+    }
+    // some devices encode II differently
+    else if area_mm2 < 8.0 {
+        "IV"
+    } else {
+        "V"
+    }
 }
 
 /// Parse DICOM age string (e.g. "051Y") to a displayable format (e.g. "51").
 fn parse_age(raw: &str) -> String {
     let trimmed = raw.trim();
-    if trimmed.len() >= 2 && trimmed.ends_with('Y') {
-        trimmed[..trimmed.len()-1].trim_start_matches('0').to_string()
-    } else {
-        trimmed.to_string()
+    match trimmed.strip_suffix('Y') {
+        Some(years) if !years.is_empty() => years.trim_start_matches('0').to_string(),
+        _ => trimmed.to_string(),
     }
 }
 
@@ -285,9 +298,7 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
     let patient_name = read_str(obj, PATIENT_NAME)
         .unwrap_or_else(|| "Unknown".to_string())
         .replace('^', " ");
-    let study_date = read_str(obj, STUDY_DATE)
-        .map(|d| parse_date(&d))
-        .unwrap_or_default();
+    let study_date = read_str(obj, STUDY_DATE).map(|d| parse_date(&d)).unwrap_or_default();
     let laterality = read_str(obj, MEASUREMENT_LATERALITY)
         .or_else(|| read_str(obj, LATERALITY))
         .or_else(|| read_str(obj, IMAGE_LATERALITY))
@@ -303,15 +314,15 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
     let false_pos = read_fl(obj, FALSE_POSITIVES_ESTIMATE);
     let fixation_loss = obj
         .get(EXCESSIVE_FIXATION_LOSSES)
-        .and_then(|e| e.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|e| e.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .map(|s| s.trim() == "YES");
     let fp_flag = obj
         .get(EXCESSIVE_FALSE_POSITIVES)
-        .and_then(|e| e.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|e| e.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .map(|s| s.trim() == "YES");
     let fn_flag = obj
         .get(EXCESSIVE_FALSE_NEGATIVES)
-        .and_then(|e| e.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|e| e.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .map(|s| s.trim() == "YES");
     let fixation_method = extract_fixation_method(obj);
 
@@ -338,10 +349,7 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
     let mut points = extract_vf_points(obj);
 
     // Widen the declared extent when points lie outside it, so no cell is cut off.
-    let max_coord = points
-        .iter()
-        .map(|p| p.x.abs().max(p.y.abs()))
-        .fold(0.0_f32, f32::max);
+    let max_coord = points.iter().map(|p| p.x.abs().max(p.y.abs())).fold(0.0_f32, f32::max);
     let horizontal_extent = read_fl(obj, VISUAL_FIELD_HORIZONTAL_EXTENT)
         .unwrap_or(30.0)
         .max(max_coord)
@@ -363,7 +371,7 @@ pub fn extract_data(obj: &InMemDicomObject) -> DicomVfData {
         && !points.is_empty()
         && points.iter().all(|p| p.td.is_none() && p.pd.is_none())
     {
-        // No TD/PD data present — treat as suprathreshold (unknown subtype).
+        // No TD/PD data present - treat as suprathreshold (unknown subtype).
         TestStrategy::TwoZone
     } else {
         test_strategy

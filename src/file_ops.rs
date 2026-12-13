@@ -6,18 +6,19 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use image::{DynamicImage, ImageBuffer, Rgba};
+use imagia::{ColorType, Image as Frame};
 use log::error;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::{
     ContentKind, FileItem, FrameItem, MainWindow, TagItem,
-    loader::{self, LazyPixelDecoder, collect_file_paths, dynamic_image_to_slint, dynamic_image_to_thumbnail, load, scan_single_file},
+    loader::{self, LazyPixelDecoder, collect_file_paths, image_to_slint, image_to_thumbnail, load, scan_single_file},
 };
 
 /// Small dark-gray placeholder rendered for lazy frames before decoding.
-fn placeholder_image() -> DynamicImage {
-    DynamicImage::ImageRgba8(ImageBuffer::from_pixel(64, 80, Rgba([35u8, 37, 50, 255])))
+fn placeholder_image() -> Option<Frame> {
+    const PLACEHOLDER_RGBA: [u8; 4] = [35, 37, 50, 255];
+    Frame::from_u8(64, 80, ColorType::Rgba, PLACEHOLDER_RGBA.repeat(64 * 80)).ok()
 }
 
 pub fn load_and_apply(
@@ -25,7 +26,7 @@ pub fn load_and_apply(
     window: &MainWindow,
     all_tags_store: &Rc<RefCell<Vec<TagItem>>>,
     all_entries_store: &Rc<RefCell<Vec<loader::TagEntry>>>,
-    all_frames_store: &Rc<RefCell<Vec<DynamicImage>>>,
+    all_frames_store: &Rc<RefCell<Vec<Frame>>>,
     lazy_store: &Rc<RefCell<Option<LazyPixelDecoder>>>,
     collapsed: &Rc<RefCell<HashSet<i32>>>,
 ) {
@@ -53,8 +54,7 @@ pub fn load_and_apply(
     let is_lazy = lazy_store.borrow().is_some();
     let slint_frames: Vec<FrameItem> = if is_lazy {
         let frame_count = lazy_store.borrow().as_ref().map_or(0, |d| d.frame_count);
-        let ph = placeholder_image();
-        let ph_slint = dynamic_image_to_slint(&ph);
+        let ph_slint = placeholder_image().map(|ph| image_to_slint(&ph)).unwrap_or_default();
         (0..frame_count)
             .map(|i| FrameItem {
                 thumbnail: ph_slint.clone(),
@@ -67,7 +67,7 @@ pub fn load_and_apply(
             .iter()
             .enumerate()
             .map(|(i, img)| FrameItem {
-                thumbnail: dynamic_image_to_thumbnail(img),
+                thumbnail: image_to_thumbnail(img),
                 label: format!("{}", i + 1).into(),
             })
             .collect()
@@ -80,7 +80,7 @@ pub fn load_and_apply(
     } else {
         let frames = all_frames_store.borrow();
         if let Some(first) = frames.first() {
-            window.set_current_image(dynamic_image_to_slint(first));
+            window.set_current_image(image_to_slint(first));
         } else {
             window.set_current_image(Default::default());
         }
@@ -142,7 +142,7 @@ pub fn dir_entry_to_file_item(e: &loader::DirFileEntry) -> FileItem {
 }
 
 /// Inject group-header items before each SOP-class group.
-/// Input must already be sorted by sop_class.
+/// Input must already be sorted by `sop_class`.
 pub fn with_group_headers(items: Vec<FileItem>) -> Vec<FileItem> {
     let mut result: Vec<FileItem> = Vec::with_capacity(items.len() + 8);
     let mut current_sop: Option<slint::SharedString> = None;
@@ -193,7 +193,7 @@ pub fn apply_directory_async(
     all_dir_entries_store: Rc<RefCell<Vec<loader::DirFileEntry>>>,
     all_tags_store: Rc<RefCell<Vec<TagItem>>>,
     all_entries_store: Rc<RefCell<Vec<loader::TagEntry>>>,
-    all_frames_store: Rc<RefCell<Vec<DynamicImage>>>,
+    all_frames_store: Rc<RefCell<Vec<Frame>>>,
     lazy_store: Rc<RefCell<Option<LazyPixelDecoder>>>,
     collapsed: Rc<RefCell<HashSet<i32>>>,
     only_visible: bool,
@@ -251,7 +251,7 @@ pub fn apply_directory_async(
             return;
         }
 
-        // --- All files scanned — stop the timer.
+        // --- All files scanned - stop the timer.
         timer_ref.stop();
 
         let mut entries = results_cb.borrow().clone();

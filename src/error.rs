@@ -9,7 +9,7 @@ pub enum AppError {
     Dicom(String),
 
     #[error("Image decode error: {0}")]
-    Image(#[from] image::ImageError),
+    Image(#[from] imagia::Error),
 
     #[error("UI error: {0}")]
     Ui(#[from] slint::PlatformError),

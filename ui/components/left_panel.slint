@@ -91,8 +91,7 @@ export component LeftPanel inherits Rectangle {
                 spacing: 3px;
                 alignment: center;
 
-                // File list toggle (☰) — list/menu symbol, distinct from folder icons
-                //   Always occupies space; dims when no directory loaded
+                // File list toggle; always occupies space and dims when no directory is loaded
                 Rectangle {
                     width: 32px;
                     height: 32px;
@@ -108,19 +107,17 @@ export component LeftPanel inherits Rectangle {
                         mouse-cursor: root.dir-mode ? pointer : default;
                         clicked => { root.toggle-file-panel(); }
                     }
-                    Text {
-                        // ☰  trigram = unambiguous "list" symbol
-                        text: "☰";
-                        font-size: 17px;
-                        color: root.show-file-panel ? #7aa2f7 : #c0caf5;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        width: parent.width;
-                        height: parent.height;
+                    Image {
+                        source: @image-url("../icons/list.svg");
+                        colorize: root.show-file-panel ? #7aa2f7 : #c0caf5;
+                        width: 18px;
+                        height: 18px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
                     }
                 }
 
-                // Open single file (📄)
+                // Open single file
                 Rectangle {
                     width: 32px;
                     height: 32px;
@@ -130,17 +127,17 @@ export component LeftPanel inherits Rectangle {
                         mouse-cursor: pointer;
                         clicked => { root.open-file-dialog(); }
                     }
-                    Text {
-                        text: "📄";
-                        font-size: 16px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        width: parent.width;
-                        height: parent.height;
+                    Image {
+                        source: @image-url("../icons/file.svg");
+                        colorize: #c0caf5;
+                        width: 18px;
+                        height: 18px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
                     }
                 }
 
-                // Open folder (📂)
+                // Open folder
                 Rectangle {
                     width: 32px;
                     height: 32px;
@@ -150,13 +147,13 @@ export component LeftPanel inherits Rectangle {
                         mouse-cursor: pointer;
                         clicked => { root.open-folder-dialog(); }
                     }
-                    Text {
-                        text: "📂";
-                        font-size: 16px;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        width: parent.width;
-                        height: parent.height;
+                    Image {
+                        source: @image-url("../icons/folder-open.svg");
+                        colorize: #e0af68;
+                        width: 18px;
+                        height: 18px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
                     }
                 }
             }
@@ -168,7 +165,7 @@ export component LeftPanel inherits Rectangle {
                 background: #2f334d;
             }
 
-            // Filename — stretches to fill available space
+            // Filename - stretches to fill available space
             Text {
                 text: root.current-file-name != "" ? root.current-file-name : "No file open";
                 font-size: 13px;
@@ -179,7 +176,7 @@ export component LeftPanel inherits Rectangle {
                 horizontal-stretch: 1;
             }
 
-            // SOP class badge — only when set, stable width slot
+            // SOP class badge - only when set, stable width slot
             Rectangle {
                 height: 26px;
                 width: root.current-sop-class != "" ? sop-lbl.preferred-width + 16px : 0px;
@@ -226,7 +223,7 @@ export component LeftPanel inherits Rectangle {
                 }
             }
 
-            // Tags panel toggle (▶/◀)
+            // Tags panel toggle (points right when the panel is shown, left when hidden)
             Rectangle {
                 width: 32px;
                 height: 32px;
@@ -238,14 +235,14 @@ export component LeftPanel inherits Rectangle {
                     mouse-cursor: pointer;
                     clicked => { root.toggle-tags(); }
                 }
-                Text {
-                    text: root.show-tags ? "▶" : "◀";
-                    font-size: 13px;
-                    color: root.show-tags ? #7aa2f7 : #565f89;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    width: parent.width;
-                    height: parent.height;
+                Image {
+                    source: @image-url("../icons/chevron-right.svg");
+                    colorize: root.show-tags ? #7aa2f7 : #565f89;
+                    transform-rotation: root.show-tags ? 0deg : 180deg;
+                    width: 16px;
+                    height: 16px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
                 }
             }
         }
@@ -317,7 +314,7 @@ export component LeftPanel inherits Rectangle {
             if root.zoom > 1.0 : Rectangle {
                 x: 8px;
                 y: parent.height - self.height - 8px;
-                width: zoom-lbl.preferred-width + 16px;
+                width: zoom-lbl.preferred-width + 36px;
                 height: zoom-lbl.preferred-height + 8px;
                 background: zoom-ta.has-hover ? #7aa2f7dd : #000000bb;
                 border-radius: 4px;
@@ -330,9 +327,17 @@ export component LeftPanel inherits Rectangle {
                 zoom-lbl := Text {
                     x: 8px;
                     y: 4px;
-                    text: round(root.zoom * 100) + "%  ⟲";
+                    text: round(root.zoom * 100) + "%";
                     font-size: 12px;
                     color: #c0caf5;
+                }
+                Image {
+                    source: @image-url("../icons/reset.svg");
+                    colorize: #c0caf5;
+                    x: zoom-lbl.x + zoom-lbl.preferred-width + 6px;
+                    y: 4px;
+                    width: 14px;
+                    height: 14px;
                 }
             }
 

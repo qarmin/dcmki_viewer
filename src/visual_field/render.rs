@@ -1,28 +1,23 @@
-use std::sync::Arc;
+use std::sync::OnceLock;
 
-use image::DynamicImage;
-use resvg::usvg::{Options, Tree, fontdb};
-use resvg::{render as resvg_render, tiny_skia};
+use imagia::{ColorType, Image};
+use resvg::{
+    render as resvg_render, tiny_skia,
+    usvg::{FontdbResolver, Options, Resolvers, Tree},
+};
 
-/// Cached font database — loaded once, reused for all SVG renders.
-fn cached_fontdb() -> Arc<fontdb::Database> {
-    use std::sync::OnceLock;
-    static DB: OnceLock<Arc<fontdb::Database>> = OnceLock::new();
-    DB.get_or_init(|| {
-        let mut db = fontdb::Database::new();
-        db.load_system_fonts();
-        Arc::new(db)
-    })
-    .clone()
+fn font_resolver() -> &'static FontdbResolver {
+    static RESOLVER: OnceLock<FontdbResolver> = OnceLock::new();
+    RESOLVER.get_or_init(FontdbResolver::system)
 }
 
-pub fn svg_to_image(svg_str: &str) -> Option<DynamicImage> {
-    let opt = Options {
-        fontdb: cached_fontdb(),
+pub fn svg_to_image(svg_str: &str) -> Option<Image> {
+    let resolvers = Resolvers {
+        font: font_resolver(),
         ..Default::default()
     };
 
-    let tree = Tree::from_str(svg_str, &opt)
+    let tree = Tree::from_str(svg_str, &Options::default(), &resolvers)
         .map_err(|e| log::warn!("SVG parse error: {e}"))
         .ok()?;
 
@@ -31,6 +26,5 @@ pub fn svg_to_image(svg_str: &str) -> Option<DynamicImage> {
     let mut pixmap = tiny_skia::Pixmap::new(w, h)?;
     resvg_render(&tree, tiny_skia::Transform::default(), &mut pixmap.as_mut());
 
-    image::RgbaImage::from_raw(w, h, pixmap.take()).map(DynamicImage::ImageRgba8)
+    Image::from_u8(w, h, ColorType::Rgba, pixmap.take()).ok()
 }
-

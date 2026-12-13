@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use crate::visual_field::data::VfPoint;
-use crate::visual_field::patterns::tone_for_db;
+use crate::visual_field::{data::VfPoint, patterns::tone_for_db};
 
 /// Tiles per test-point spacing along each axis.
 const TILES_PER_STEP: i32 = 3;

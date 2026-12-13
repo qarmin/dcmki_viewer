@@ -39,7 +39,7 @@ pub fn diag_margin(extent: f32) -> f32 {
 }
 
 /// Map visual field coordinates (degrees) to SVG pixel coordinates inside
-/// a square diagram area at (panel_x, inner_py) with side length DIAG_SZ.
+/// a square diagram area at (`panel_x`, `inner_py`) with side length `DIAG_SZ`.
 ///
 /// VF convention: +x = right, +y = up.
 /// SVG convention: +x = right, +y = down.

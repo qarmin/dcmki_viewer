@@ -17,15 +17,17 @@ use dicom_dictionary_std::uids::{
 };
 use dicom_dictionary_std::{
     StandardDataDictionary, StandardSopClassDictionary,
-    tags::{BITS_ALLOCATED, COLUMNS, ENCAPSULATED_DOCUMENT, NUMBER_OF_FRAMES, ROWS, SAMPLES_PER_PIXEL, SOP_CLASS_UID},
+    tags::{
+        BITS_ALLOCATED, COLUMNS, ENCAPSULATED_DOCUMENT, NUMBER_OF_FRAMES, PIXEL_DATA, ROWS, SAMPLES_PER_PIXEL,
+        SOP_CLASS_UID,
+    },
 };
-use dicom_pixeldata::PixelDecoder;
 use hayro::hayro_syntax::Pdf;
-use image::DynamicImage;
 use log::error;
 
 use super::{
     pdf::render_pages,
+    pixel::decode_display_frame,
     types::{FileData, LazyPixelDecoder, TagEntry},
 };
 use crate::{error::AppError, visual_field};
@@ -70,14 +72,13 @@ fn resolve_uid(uid: &str) -> String {
     }
 }
 
-fn image_color_str(img: &DynamicImage) -> &'static str {
-    use image::ColorType::{L8, L16, La8, La16, Rgb8, Rgb16, Rgb32F, Rgba8, Rgba16, Rgba32F};
+fn image_color_str(img: &imagia::Image) -> &'static str {
+    use imagia::ColorType::{Gray, GrayAlpha, Rgb, Rgba};
     match img.color() {
-        L8 | L16 => "Grayscale",
-        La8 | La16 => "Grayscale+A",
-        Rgb8 | Rgb16 | Rgb32F => "RGB",
-        Rgba8 | Rgba16 | Rgba32F => "RGBA",
-        _ => "Color",
+        Gray => "Grayscale",
+        GrayAlpha => "Grayscale+A",
+        Rgb => "RGB",
+        Rgba => "RGBA",
     }
 }
 
@@ -103,7 +104,7 @@ fn pixel_data_summary(obj: &InMemDicomObject, value: &Value<InMemDicomObject>) -
     let samples = read_u32_tag(obj, SAMPLES_PER_PIXEL).unwrap_or(1);
 
     let dim_str = if rows > 0 && cols > 0 {
-        format!("{cols}×{rows}")
+        format!("{cols}x{rows}")
     } else {
         String::new()
     };
@@ -111,27 +112,34 @@ fn pixel_data_summary(obj: &InMemDicomObject, value: &Value<InMemDicomObject>) -
     match value {
         Value::PixelSequence(ps) => {
             let n = ps.fragments().len();
-            let total: usize = ps.fragments().iter().map(|f| f.len()).sum();
+            let total: usize = ps.fragments().iter().map(std::vec::Vec::len).sum();
             let size_str = super::format_bytes(total as u64);
             let mut parts = vec![];
-            if !dim_str.is_empty() { parts.push(dim_str); }
-            if frames > 1 { parts.push(format!("{frames} frames")); }
+            if !dim_str.is_empty() {
+                parts.push(dim_str);
+            }
+            if frames > 1 {
+                parts.push(format!("{frames} frames"));
+            }
             parts.push(format!("{n} fragments"));
             parts.push(format!("{size_str} compressed"));
             format!("[Pixel Data: {}]", parts.join(", "))
         }
         Value::Primitive(_) => {
-            let uncompressed = (rows as u64) * (cols as u64) * (frames as u64)
-                * (bits as u64 / 8).max(1)
-                * (samples as u64);
+            let uncompressed =
+                (rows as u64) * (cols as u64) * (frames as u64) * (bits as u64 / 8).max(1) * (samples as u64);
             let size_str = super::format_bytes(uncompressed);
             let mut parts = vec![];
-            if !dim_str.is_empty() { parts.push(dim_str); }
-            if frames > 1 { parts.push(format!("{frames} frames")); }
+            if !dim_str.is_empty() {
+                parts.push(dim_str);
+            }
+            if frames > 1 {
+                parts.push(format!("{frames} frames"));
+            }
             parts.push(size_str);
             format!("[Pixel Data: {}]", parts.join(", "))
         }
-        _ => "[Pixel Data]".to_string(),
+        Value::Sequence(_) => "[Pixel Data]".to_string(),
     }
 }
 
@@ -192,8 +200,8 @@ pub(super) fn flatten_obj(obj: &InMemDicomObject, dict: StandardDataDictionary, 
             }
             Value::Primitive(_v) => {
                 // Check if this is unencapsulated pixel data (OB/OW with large size)
-                let is_pixel_data = (vr == VR::OB || vr == VR::OW || vr == VR::UN)
-                    && tag == dicom_dictionary_std::tags::PIXEL_DATA;
+                let is_pixel_data =
+                    (vr == VR::OB || vr == VR::OW || vr == VR::UN) && tag == dicom_dictionary_std::tags::PIXEL_DATA;
 
                 if is_pixel_data {
                     let summary = pixel_data_summary(obj, element.value());
@@ -249,7 +257,7 @@ pub(super) fn load_dicom(path: &Path, file_size: u64, size_str: &str) -> Result<
 
     let sop_uid = obj
         .get(SOP_CLASS_UID)
-        .and_then(|el| el.value().to_str().ok().map(|s| s.into_owned()))
+        .and_then(|el| el.value().to_str().ok().map(std::borrow::Cow::into_owned))
         .unwrap_or_default();
 
     let sop_class = if sop_uid.is_empty() {
@@ -258,7 +266,8 @@ pub(super) fn load_dicom(path: &Path, file_size: u64, size_str: &str) -> Result<
         get_storage_sop_class_name(sop_uid.trim())
     };
 
-    let enc_pdf = obj.take(ENCAPSULATED_DOCUMENT)
+    let enc_pdf = obj
+        .take(ENCAPSULATED_DOCUMENT)
         .and_then(|el| match el.into_value() {
             Value::Primitive(PrimitiveValue::U8(v)) => Some(v.into_vec()),
             _ => None,
@@ -304,10 +313,10 @@ pub(super) fn load_dicom(path: &Path, file_size: u64, size_str: &str) -> Result<
         .unwrap_or(1);
 
     if file_size > LAZY_THRESHOLD_BYTES {
-        // Large file: lazy decoding — keep raw DICOM in memory, decode on demand.
+        // Large file: lazy decoding - keep raw DICOM in memory, decode on demand.
         let rows = read_u32_tag(&obj, ROWS).unwrap_or(0);
         let cols = read_u32_tag(&obj, COLUMNS).unwrap_or(0);
-        let image_info = format!("{cols}×{rows}  {frame_count} frame(s)  {size_str}  [lazy]");
+        let image_info = format!("{cols}x{rows}  {frame_count} frame(s)  {size_str}  [lazy]");
         let lazy_decoder = LazyPixelDecoder { obj, frame_count };
         return Ok(FileData {
             frames: vec![],
@@ -319,26 +328,29 @@ pub(super) fn load_dicom(path: &Path, file_size: u64, size_str: &str) -> Result<
     }
 
     // Small file: decode all frames eagerly (current behaviour)
-    let frames = match obj.decode_pixel_data() {
-        Ok(pd) => (0..pd.number_of_frames())
+    let frames: Vec<imagia::Image> = if obj.get(PIXEL_DATA).is_some() {
+        (0..frame_count)
             .filter_map(|i| {
-                pd.to_dynamic_image(i)
+                decode_display_frame(&obj, i)
                     .map_err(|e| error!("Warning: frame {i}: {e}"))
                     .ok()
             })
-            .collect(),
-        Err(e) => {
-            let msg = e.to_string();
-            if !msg.to_lowercase().contains("missing") {
-                error!("Note: no displayable content ({e})");
-            }
-            vec![]
-        }
+            .collect()
+    } else {
+        vec![]
     };
 
     let image_info = frames
         .first()
-        .map(|img| format!("{}×{}  {}  {}", img.width(), img.height(), image_color_str(img), size_str))
+        .map(|img| {
+            format!(
+                "{}x{}  {}  {}",
+                img.width(),
+                img.height(),
+                image_color_str(img),
+                size_str
+            )
+        })
         .unwrap_or_default();
 
     Ok(FileData {

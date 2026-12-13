@@ -1,3 +1,5 @@
+use std::fmt::Write as _;
+
 /// 6x8 dither bitmap; each row is a 6-bit mask with the leftmost column in bit 5.
 pub type Bitmap = [u8; 8];
 
@@ -108,7 +110,7 @@ pub fn push_bitmap_path(d: &mut String, bitmap: Bitmap, x: f32, y: f32, size: f3
                 col += 1;
             }
             let (rx, ry, rw) = (x + start as f32 * pw, y + row as f32 * ph, (col - start) as f32 * pw);
-            d.push_str(&format!("M{rx:.2} {ry:.2}h{rw:.2}v{ph:.2}h{:.2}z", -rw));
+            let _ = write!(d, "M{rx:.2} {ry:.2}h{rw:.2}v{ph:.2}h{:.2}z", -rw);
         }
     }
 }
