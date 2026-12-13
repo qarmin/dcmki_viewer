@@ -104,7 +104,7 @@ fn pixel_data_summary(obj: &InMemDicomObject, value: &Value<InMemDicomObject>) -
     let samples = read_u32_tag(obj, SAMPLES_PER_PIXEL).unwrap_or(1);
 
     let dim_str = if rows > 0 && cols > 0 {
-        format!("{cols}×{rows}")
+        format!("{cols}x{rows}")
     } else {
         String::new()
     };
@@ -316,7 +316,7 @@ pub(super) fn load_dicom(path: &Path, file_size: u64, size_str: &str) -> Result<
         // Large file: lazy decoding - keep raw DICOM in memory, decode on demand.
         let rows = read_u32_tag(&obj, ROWS).unwrap_or(0);
         let cols = read_u32_tag(&obj, COLUMNS).unwrap_or(0);
-        let image_info = format!("{cols}×{rows}  {frame_count} frame(s)  {size_str}  [lazy]");
+        let image_info = format!("{cols}x{rows}  {frame_count} frame(s)  {size_str}  [lazy]");
         let lazy_decoder = LazyPixelDecoder { obj, frame_count };
         return Ok(FileData {
             frames: vec![],
@@ -344,7 +344,7 @@ pub(super) fn load_dicom(path: &Path, file_size: u64, size_str: &str) -> Result<
         .first()
         .map(|img| {
             format!(
-                "{}×{}  {}  {}",
+                "{}x{}  {}  {}",
                 img.width(),
                 img.height(),
                 image_color_str(img),

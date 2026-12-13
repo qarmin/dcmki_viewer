@@ -242,7 +242,13 @@ pub fn draw_threshold(data: &DicomVfData, px: f32, py: f32, clip_id: &str) -> St
         for pt in &data.points {
             let (ppx, ppy) = vf_to_px(pt.x, pt.y, px, inner_py, extent);
             if pt.is_blind_spot {
-                body.push_str(&triangle_outline(ppx, ppy, fs * MARKER_RADIUS_PER_FONT, TEXT_DIM, MARKER_STROKE));
+                body.push_str(&triangle_outline(
+                    ppx,
+                    ppy,
+                    fs * MARKER_RADIUS_PER_FONT,
+                    TEXT_DIM,
+                    MARKER_STROKE,
+                ));
             } else if !pt.seen {
                 body.push_str(&txt(ppx, ppy, "<0", RED, fs, "middle", "bold"));
             } else if let Some(s) = pt.sensitivity {
