@@ -6,13 +6,18 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+use dcmki_viewer::{
+    directory::{filter_dir_entries, with_group_headers},
+    loader::{self, LazyPixelDecoder, collect_file_paths, load, scan_single_file},
+    tags::TagItem,
+};
 use imagia::{ColorType, Image as Frame};
 use log::error;
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::{
-    ContentKind, FileItem, FrameItem, MainWindow, TagItem,
-    loader::{self, LazyPixelDecoder, collect_file_paths, image_to_slint, image_to_thumbnail, load, scan_single_file},
+    FileItem, FrameItem, MainWindow,
+    slint_glue::{dir_row_to_file_item, image_to_slint, image_to_thumbnail, tags_model},
 };
 
 /// Small dark-gray placeholder rendered for lazy frames before decoding.
@@ -93,29 +98,11 @@ pub fn load_and_apply(
         let mut store = all_entries_store.borrow_mut();
         *store = data.tags;
     }
-    let all_tags: Vec<TagItem> = {
-        let entries = all_entries_store.borrow();
-        entries
-            .iter()
-            .enumerate()
-            .map(|(i, e)| TagItem {
-                tag: e.tag.as_str().into(),
-                name: e.name.as_str().into(),
-                vr: e.vr.as_str().into(),
-                value: e.value.as_str().into(),
-                is_private: e.is_private,
-                depth: e.depth as i32,
-                is_item_header: e.is_item_header,
-                is_sequence: e.is_sequence,
-                is_collapsed: false,
-                source_index: i as i32,
-            })
-            .collect()
-    };
+    let all_tags = TagItem::from_entries(&all_entries_store.borrow());
 
     collapsed.borrow_mut().clear();
-    *all_tags_store.borrow_mut() = all_tags.clone();
-    window.set_filtered_tags(ModelRc::from(Rc::new(VecModel::from(all_tags))));
+    window.set_filtered_tags(tags_model(&all_tags));
+    *all_tags_store.borrow_mut() = all_tags;
 
     let file_name: SharedString = path
         .file_name()
@@ -126,62 +113,6 @@ pub fn load_and_apply(
     window.set_current_file_path(path.to_string_lossy().as_ref().into());
     window.set_current_sop_class(data.sop_class.as_str().into());
     window.set_image_size_info(data.image_info.as_str().into());
-}
-
-pub fn dir_entry_to_file_item(e: &loader::DirFileEntry) -> FileItem {
-    FileItem {
-        path: e.path.as_str().into(),
-        sop_class: e.sop_class.as_str().into(),
-        content_kind: match e.content_kind {
-            loader::ContentKind::PixelData => ContentKind::PixelData,
-            loader::ContentKind::EncapsulatedPdf => ContentKind::EncapsulatedPdf,
-            loader::ContentKind::Other => ContentKind::Other,
-        },
-        is_header: false,
-    }
-}
-
-/// Inject group-header items before each SOP-class group.
-/// Input must already be sorted by `sop_class`.
-pub fn with_group_headers(items: Vec<FileItem>) -> Vec<FileItem> {
-    let mut result: Vec<FileItem> = Vec::with_capacity(items.len() + 8);
-    let mut current_sop: Option<slint::SharedString> = None;
-    for item in items {
-        if current_sop.as_ref() != Some(&item.sop_class) {
-            result.push(FileItem {
-                path: "".into(),
-                sop_class: item.sop_class.clone(),
-                content_kind: ContentKind::Other,
-                is_header: true,
-            });
-            current_sop = Some(item.sop_class.clone());
-        }
-        result.push(item);
-    }
-    result
-}
-
-/// Filter + sort the full directory entry list.
-pub fn filter_dir_entries(
-    entries: &[loader::DirFileEntry],
-    query: &str,
-    sort_by_sop: bool,
-    only_visible: bool,
-) -> Vec<loader::DirFileEntry> {
-    let q = query.to_lowercase();
-    let mut filtered: Vec<&loader::DirFileEntry> = entries
-        .iter()
-        .filter(|e| {
-            (q.is_empty()
-                || e.sop_class.to_lowercase().contains(q.as_str())
-                || e.path.to_lowercase().contains(q.as_str()))
-                && (!only_visible || e.content_kind != loader::ContentKind::Other)
-        })
-        .collect();
-    if sort_by_sop {
-        filtered.sort_by(|a, b| a.sop_class.cmp(&b.sop_class).then(a.path.cmp(&b.path)));
-    }
-    filtered.into_iter().cloned().collect()
 }
 
 /// Scan `dir` recursively in a background thread, reporting progress via the
@@ -260,7 +191,7 @@ pub fn apply_directory_async(
         *all_dir_entries_store.borrow_mut() = entries.clone();
 
         let display = filter_dir_entries(&entries, "", true, only_visible);
-        let file_items = with_group_headers(display.iter().map(dir_entry_to_file_item).collect());
+        let file_items: Vec<FileItem> = with_group_headers(&display).iter().map(dir_row_to_file_item).collect();
         w.set_dir_files(ModelRc::from(Rc::new(VecModel::from(file_items))));
 
         if let Some(first) = display.first() {

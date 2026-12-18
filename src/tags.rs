@@ -1,11 +1,42 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, hash::BuildHasher};
 
-use arboard::Clipboard;
-use log::error;
+#[derive(Clone, Debug)]
+pub struct TagItem {
+    pub tag: String,
+    pub name: String,
+    pub vr: String,
+    pub value: String,
+    pub is_private: bool,
+    pub depth: i32,
+    pub is_item_header: bool,
+    pub is_sequence: bool,
+    pub is_collapsed: bool,
+    pub source_index: i32,
+}
 
-use crate::TagItem;
+impl TagItem {
+    /// One row per entry of the loaded file, `source_index` being its position in the file.
+    pub fn from_entries(entries: &[crate::loader::TagEntry]) -> Vec<Self> {
+        entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| Self {
+                tag: e.tag.clone(),
+                name: e.name.clone(),
+                vr: e.vr.clone(),
+                value: e.value.clone(),
+                is_private: e.is_private,
+                depth: e.depth as i32,
+                is_item_header: e.is_item_header,
+                is_sequence: e.is_sequence,
+                is_collapsed: false,
+                source_index: i as i32,
+            })
+            .collect()
+    }
+}
 
-pub fn apply_collapse(tags: &[TagItem], collapsed: &HashSet<i32>) -> Vec<TagItem> {
+pub fn apply_collapse<S: BuildHasher>(tags: &[TagItem], collapsed: &HashSet<i32, S>) -> Vec<TagItem> {
     let mut result = Vec::new();
     let mut hide_above_depth: Option<i32> = None;
     for tag in tags {
@@ -26,7 +57,12 @@ pub fn apply_collapse(tags: &[TagItem], collapsed: &HashSet<i32>) -> Vec<TagItem
 }
 
 /// `mode`: 0 = Simple, 1 = Contextual (ancestors only), 2 = Full Contextual (ancestors + children)
-pub fn rebuild_filtered(all: &[TagItem], query: &str, mode: i32, collapsed: &HashSet<i32>) -> Vec<TagItem> {
+pub fn rebuild_filtered<S: BuildHasher>(
+    all: &[TagItem],
+    query: &str,
+    mode: i32,
+    collapsed: &HashSet<i32, S>,
+) -> Vec<TagItem> {
     let searched: Vec<TagItem> = if query.is_empty() {
         all.to_vec()
     } else {
@@ -188,15 +224,4 @@ pub fn format_branch(all: &[TagItem], source_index: usize) -> String {
     }
 
     lines.join("\n")
-}
-
-pub fn copy_to_clipboard(cb_opt: &mut Option<Clipboard>, text: &str) {
-    if text.is_empty() {
-        return;
-    }
-    if let Some(c) = cb_opt
-        && let Err(e) = c.set_text(text)
-    {
-        error!("Clipboard error: {e}");
-    }
 }

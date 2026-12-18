@@ -11,12 +11,9 @@ use dicom_dictionary_std::{
     tags::{ENCAPSULATED_DOCUMENT, PIXEL_DATA, SOP_CLASS_UID},
     uids::OPHTHALMIC_VISUAL_FIELD_STATIC_PERIMETRY_MEASUREMENTS_STORAGE,
 };
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 pub use types::{ContentKind, DirFileEntry, FileData, LazyPixelDecoder, TagEntry};
 
 use crate::error::AppError;
-
-const THUMBNAIL_SIDE: u32 = 80;
 
 fn truncate(s: String, max_chars: usize) -> String {
     if s.chars().count() > max_chars {
@@ -136,25 +133,6 @@ pub fn scan_single_file(path: &Path) -> DirFileEntry {
         path: path_str,
         sop_class: sop,
         content_kind: kind,
-    }
-}
-
-pub fn image_to_slint(img: &imagia::Image) -> Image {
-    let mut buffer = SharedPixelBuffer::<Rgba8Pixel>::new(img.width(), img.height());
-    if let Err(e) = img.write_rgba8(buffer.make_mut_bytes()) {
-        log::error!("convert frame: {e}");
-    }
-    Image::from_rgba8(buffer)
-}
-
-/// Convert a frame to a small Slint thumbnail (fits 80x80).
-pub fn image_to_thumbnail(img: &imagia::Image) -> Image {
-    match img.resize_to_fit(THUMBNAIL_SIDE, THUMBNAIL_SIDE, imagia::ops::Filter::Bilinear) {
-        Ok(thumb) => image_to_slint(&thumb),
-        Err(e) => {
-            log::error!("thumbnail: {e}");
-            image_to_slint(img)
-        }
     }
 }
 

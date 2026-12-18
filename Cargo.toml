@@ -3,29 +3,39 @@ name = "dcmki_viewer"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+name = "dcmki_viewer"
+path = "src/lib.rs"
+
 [[bin]]
 name = "dcmki_viewer"
 path = "src/main.rs"
+required-features = ["slint-ui"]
+
+[features]
+default = ["slint-ui"]
+# The Slint application; the library alone (loading, tags, directory list) serves `zelazo_gui/`.
+slint-ui = ["dep:slint", "dep:slint-build", "dep:handsome_logger", "dep:rfd", "dep:arboard", "dep:fontique"]
 
 [dependencies]
-handsome_logger = "0.10.0"
-slint = { version = "1", default-features = false, features = ["std", "backend-winit", "compat-1-2", "renderer-winit-femtovg", "renderer-winit-software"] }
+handsome_logger = { version = "0.10.0", optional = true }
+slint = { version = "1", optional = true, default-features = false, features = ["std", "backend-winit", "compat-1-2", "renderer-winit-femtovg", "renderer-winit-software"] }
 dicom = { version = "0.10", default-features = false, features = ["inventory-registry", "ul"] }
 dicom-dictionary-std = { version = "0.10", default-features = false, features = ["sop-class", "transfer-syntax"] }
 imagia = { version = "0.2.0", default-features = false, features = ["jpeg", "jpeg-lossless", "jpeg-ls", "jpeg2000", "htj2k", "rle", "resize"] }
 resvg = "0.51"
 thiserror = "2.0.21"
 hayro = "0.10.0"
-rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
-arboard = "3.7.0"
+rfd = { version = "0.18.0", optional = true, default-features = false, features = ["xdg-portal"] }
+arboard = { version = "3.7.0", optional = true }
 log = "0.4.35"
 
 # Load fontconfig with dlopen instead of linking it: no libfontconfig development package is needed to build (CI runners, cross builds)
 # Must match the version used by slint
-fontique = { version = "=0.12.0", default-features = false, features = ["fontconfig-dlopen", "std"] }
+fontique = { version = "=0.12.0", optional = true, default-features = false, features = ["fontconfig-dlopen", "std"] }
 
 [build-dependencies]
-slint-build = "1"
+slint-build = { version = "1", optional = true }
 
 [profile.rdebug]
 inherits = "release"

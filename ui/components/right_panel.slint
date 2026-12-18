@@ -94,7 +94,7 @@ export component RightPanel inherits Rectangle {
 
                 ta := TouchArea {
                     property <length> drag-start-abs-y;
-                    property <length> drag-start-viewport-y;
+                    property <length> drag-start-content-y;
 
                     clicked => {
                         if tag.is-sequence {
@@ -104,7 +104,7 @@ export component RightPanel inherits Rectangle {
                     pointer-event(event) => {
                         if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                             self.drag-start-abs-y = self.absolute-position.y + self.mouse-y;
-                            self.drag-start-viewport-y = tags-list.viewport-y;
+                            self.drag-start-content-y = tags-list.content-y;
                         }
                         if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
                             root.menu-source-index = tag.source-index;
@@ -119,8 +119,8 @@ export component RightPanel inherits Rectangle {
                             let current-abs-y = self.absolute-position.y + self.mouse-y;
                             let delta = current-abs-y - self.drag-start-abs-y;
                             if delta < -3px || delta > 3px {
-                                let target-y = self.drag-start-viewport-y + delta;
-                                tags-list.viewport-y = min(0px, max(tags-list.height - tags-list.viewport-height, target-y));
+                                let target-y = self.drag-start-content-y + delta;
+                                tags-list.content-y = min(0px, max(tags-list.height - tags-list.content-height, target-y));
                             }
                         }
                     }

@@ -12,5 +12,5 @@ pub enum AppError {
     Image(#[from] imagia::Error),
 
     #[error("UI error: {0}")]
-    Ui(#[from] slint::PlatformError),
+    Ui(String),
 }

@@ -9,16 +9,17 @@ use imagia::Image as Frame;
 use log::{Record, error};
 use slint::{ModelRc, SharedString, Timer, VecModel};
 
-mod error;
 mod file_ops;
-mod loader;
-mod tags;
-mod visual_field;
+mod slint_glue;
 
-use error::AppError;
-use file_ops::{apply_directory_async, dir_entry_to_file_item, filter_dir_entries, load_and_apply, with_group_headers};
-use loader::image_to_slint;
-use tags::{copy_to_clipboard, format_branch, rebuild_filtered};
+use dcmki_viewer::{
+    directory::{filter_dir_entries, with_group_headers},
+    error::AppError,
+    loader,
+    tags::{TagItem as CoreTag, format_branch, rebuild_filtered},
+};
+use file_ops::{apply_directory_async, load_and_apply};
+use slint_glue::{copy_to_clipboard, dir_row_to_file_item, image_to_slint, tags_model};
 
 slint::include_modules!();
 
@@ -66,7 +67,7 @@ fn main() -> Result<(), AppError> {
     let _ = TermLogger::init(config, TerminalMode::Mixed, ColorChoice::Auto);
     let args: Vec<String> = env::args().collect();
 
-    let window = MainWindow::new()?;
+    let window = MainWindow::new().map_err(|e| AppError::Ui(e.to_string()))?;
     window.window().set_size(slint::WindowSize::Logical(slint::LogicalSize {
         width: 1700.0,
         height: 1000.0,
@@ -78,7 +79,7 @@ fn main() -> Result<(), AppError> {
     window.set_license(SharedString::from(LICENSE));
     window.on_open_url(|url: SharedString| open_url(url.as_str()));
 
-    let all_tags_store: Rc<RefCell<Vec<TagItem>>> = Rc::new(RefCell::new(Vec::new()));
+    let all_tags_store: Rc<RefCell<Vec<CoreTag>>> = Rc::new(RefCell::new(Vec::new()));
     let all_entries_store: Rc<RefCell<Vec<loader::TagEntry>>> = Rc::new(RefCell::new(Vec::new()));
     let all_frames_store: Rc<RefCell<Vec<Frame>>> = Rc::new(RefCell::new(Vec::new()));
     let all_dir_entries_store: Rc<RefCell<Vec<loader::DirFileEntry>>> = Rc::new(RefCell::new(Vec::new()));
@@ -215,7 +216,7 @@ fn main() -> Result<(), AppError> {
             if let Some(w) = window_weak.upgrade() {
                 let entries = dir_entries_store.borrow();
                 let display = filter_dir_entries(&entries, query.as_str(), sort_by_sop, only_visible);
-                let file_items = with_group_headers(display.iter().map(dir_entry_to_file_item).collect());
+                let file_items: Vec<FileItem> = with_group_headers(&display).iter().map(dir_row_to_file_item).collect();
                 w.set_dir_files(ModelRc::from(Rc::new(VecModel::from(file_items))));
             }
         });
@@ -264,7 +265,7 @@ fn main() -> Result<(), AppError> {
                 *search_state.borrow_mut() = (q.clone(), mode);
                 let all = tags_store.borrow();
                 let filtered = rebuild_filtered(&all, &q, mode, &collapsed.borrow());
-                w.set_filtered_tags(ModelRc::from(Rc::new(VecModel::from(filtered))));
+                w.set_filtered_tags(tags_model(&filtered));
             }
         });
     }
@@ -288,7 +289,7 @@ fn main() -> Result<(), AppError> {
                 let all = tags_store.borrow();
                 let (q, mode) = search_state.borrow().clone();
                 let filtered = rebuild_filtered(&all, &q, mode, &collapsed.borrow());
-                w.set_filtered_tags(ModelRc::from(Rc::new(VecModel::from(filtered))));
+                w.set_filtered_tags(tags_model(&filtered));
             }
         });
     }
@@ -313,7 +314,7 @@ fn main() -> Result<(), AppError> {
                 let all = tags_store.borrow();
                 let (q, mode) = search_state.borrow().clone();
                 let filtered = rebuild_filtered(&all, &q, mode, &collapsed.borrow());
-                w.set_filtered_tags(ModelRc::from(Rc::new(VecModel::from(filtered))));
+                w.set_filtered_tags(tags_model(&filtered));
             }
         });
     }
@@ -329,7 +330,7 @@ fn main() -> Result<(), AppError> {
                 let all = tags_store.borrow();
                 let (q, mode) = search_state.borrow().clone();
                 let filtered = rebuild_filtered(&all, &q, mode, &collapsed.borrow());
-                w.set_filtered_tags(ModelRc::from(Rc::new(VecModel::from(filtered))));
+                w.set_filtered_tags(tags_model(&filtered));
             }
         });
     }
@@ -474,6 +475,6 @@ fn main() -> Result<(), AppError> {
         });
     }
 
-    window.run()?;
+    window.run().map_err(|e| AppError::Ui(e.to_string()))?;
     Ok(())
 }
