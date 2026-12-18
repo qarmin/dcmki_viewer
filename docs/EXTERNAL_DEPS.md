@@ -31,3 +31,9 @@ Never reported upstream without asking the owner.
 | ZE-7 | `ViewCx::window_size` and `App::window_resized` are both there; the second returns an `Option<Msg>` and takes `&self`, the first only a tuple. Easy to take for the other (a compile error found it). | `src/views/mod.rs` reads `cx.window_size()` | pitfall |
 | ZE-8 | `Task` returned by `update` is not run when the application is started in `run_app`: a task needed at startup (open the file given on the command line) must be sent in the `prepare` closure with `Harness::send`. Dropping the task leaves the application waiting for a message that never comes. | `src/cli.rs` | pitfall |
 | ZE-9 | In a test every test of one binary runs in parallel, so a fixture written by each of them races; write it once (`OnceLock`). | `tests/app.rs` | pitfall |
+
+## dicom-parser 0.10.1 (dicom-rs)
+
+| # | What | Where here (workaround) | Status |
+|---|---|---|---|
+| DP-1 | A corrupt file (the fuzz corpus extensionless files in the dicom-rs repository) makes `StatefulDecoder::read_value_strs` reserve the declared length (up to 4 GB) with an infallible `reserve` and fill it, so `open_file` aborts the process on a memory limit or uses gigabytes per file (26 GB peak when scanning that repository on 24 threads, killed by the OOM service). The other readers use `try_reserve_exact` and return an error. Wish: `try_reserve` there and a cap by the bytes left in the source. | none, a scan of such a directory can exhaust the memory | to report |
