@@ -7,6 +7,10 @@ edition = "2024"
 name = "dcmki_viewer"
 path = "src/lib.rs"
 
+[[example]]
+name = "make_fixture"
+required-features = ["fixture"]
+
 [[bin]]
 name = "dcmki_viewer"
 path = "src/main.rs"
@@ -15,6 +19,8 @@ required-features = ["slint-ui"]
 [features]
 default = ["slint-ui"]
 # The Slint application; the library alone (loading, tags, directory list) serves `zelazo_gui/`.
+# Writes small DICOM files for tests and for the screen comparison (`examples/make_fixture.rs`).
+fixture = []
 slint-ui = ["dep:slint", "dep:slint-build", "dep:handsome_logger", "dep:rfd", "dep:arboard", "dep:fontique"]
 
 [dependencies]

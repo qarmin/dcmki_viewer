@@ -1,0 +1,39 @@
+//! The tokens `dcmki.toml` adds to the built-in ones, named once.
+
+pub const TEXT_SECONDARY: &str = "color.text_secondary";
+pub const TEXT_HINT: &str = "color.text_hint";
+pub const BUTTON_HOVER: &str = "color.button_hover";
+pub const BUTTON_IDLE: &str = "color.button_idle";
+pub const IMAGE_BACK: &str = "color.image_back";
+pub const BADGE_BACK: &str = "color.badge_back";
+pub const FOLDER: &str = "color.folder";
+pub const PRIVATE: &str = "color.private";
+pub const DEPTH_0: &str = "color.depth_0";
+pub const DEPTH_2: &str = "color.depth_2";
+pub const DEPTH_4: &str = "color.depth_4";
+pub const DEPTH_DEEP: &str = "color.depth_deep";
+pub const HEADER_0: &str = "color.header_0";
+pub const VR: &str = "color.vr";
+pub const LINK: &str = "color.link";
+pub const FRAME_BACK: &str = "color.frame_back";
+pub const FRAME_LABEL: &str = "color.frame_label";
+pub const PLACEHOLDER: &str = "color.placeholder";
+pub const TOOL: &str = "color.tool";
+pub const ROW: &str = "color.row";
+
+pub const SMALL: &str = "type.small";
+pub const CAPTION: &str = "type.caption";
+pub const TINY: &str = "type.tiny";
+pub const SMALL_BOLD: &str = "type.small_bold";
+pub const TAG: &str = "type.tag";
+pub const VALUE: &str = "type.value";
+pub const ITEM: &str = "type.item";
+pub const STRONG: &str = "type.strong";
+pub const HEADING: &str = "type.heading";
+pub const TITLE: &str = "type.title";
+pub const DIVIDER: &str = "color.divider";
+pub const SCRIM: &str = "color.scrim";
+pub const LOADING_BACK: &str = "color.loading_back";
+pub const LOADING_COUNT: &str = "type.loading_count";
+pub const BODY: &str = "type.body";
+pub const TEXT_DISABLED: &str = "color.text_disabled";

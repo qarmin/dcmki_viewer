@@ -1,0 +1,49 @@
+# The viewer on zelazo: its own cargo workspace, not a member of the Slint one. Same vocabulary as the other projects.
+
+set export := true
+
+default:
+    @just --list
+
+# the window; give a file or a directory: just run ../tmp/compare/fixture
+[group('run')]
+run *args:
+    cargo run -- {{args}}
+
+[group('run')]
+runr *args:
+    cargo run --profile fast_release -- {{args}}
+
+# one picture into tmp/screens: just shot ../tmp/compare/fixture/multi_frame.dcm --screen search
+[group('run')]
+shot *args:
+    mkdir -p tmp/screens
+    cargo run -- --png tmp/screens/viewer.png {{args}}
+
+# clippy with automatic fixes, no formatting: the check after every change
+[group('check')]
+lint-noformat:
+    bash scripts/timed.sh lint-noformat cargo clippy --fix --allow-dirty --allow-staged --all-targets --all-features -- -D warnings
+
+# formatting and clippy: before a commit
+[group('check')]
+lint:
+    cargo +nightly fmt --all
+    cargo fmt --all
+    just lint-noformat
+
+[group('check')]
+fix: lint
+
+[group('check')]
+fix-noformat: lint-noformat
+
+# tests, the whole crate or one test: just test zoom
+[group('check')]
+test *args:
+    bash scripts/timed.sh test cargo test {{args}}
+
+[group('setup')]
+upgrade:
+    cargo upgrade -i
+    cargo update
