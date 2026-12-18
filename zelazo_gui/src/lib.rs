@@ -9,8 +9,6 @@ mod state;
 mod update;
 mod views;
 
-use std::path::PathBuf;
-
 pub use cli::{USAGE, harness, run};
 pub use msg::{CopyAction, ImageAction, Menu, Msg, Pick};
 pub use state::{Directory, Document, FilterMode, Scan, TagView};
@@ -67,11 +65,6 @@ impl Viewer {
             tag_view: TagView::default(),
             menu: None,
         }
-    }
-
-    /// Opens a file or, for a directory, scans it and shows its list.
-    pub fn open(&mut self, path: PathBuf) -> Task<Msg> {
-        self.update(Msg::OpenPath(path))
     }
 }
 

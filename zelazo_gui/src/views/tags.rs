@@ -17,6 +17,8 @@ const CHEVRON: f32 = 12.0;
 const PANEL_GAP: f32 = 8.0;
 const ROW_GAP: f32 = 4.0;
 const BUTTON_ICON: f32 = 16.0;
+const FIELD_HEIGHT: f32 = 32.0;
+const ICON_BUTTON_WIDTH: f32 = 44.0;
 
 fn row_height(tag: &TagItem) -> f32 {
     if tag.is_item_header { HEADER_ROW } else { TAG_ROW }
@@ -172,6 +174,10 @@ fn square(cx: &ViewCx, key: &str, name: &str, glyph: Icon, msg: Msg) -> Element<
     button(cx, key, name)
         .secondary()
         .icon_only(icon(format!("{key}-icon"), glyph, BUTTON_ICON, color::ON_SURFACE))
+        .map_node(|mut node| {
+            node.layout.min_size.width = Dimension::Px(ICON_BUTTON_WIDTH);
+            node
+        })
         .on_press(msg)
 }
 
@@ -205,7 +211,14 @@ pub fn panel(app: &Viewer, cx: &ViewCx) -> Element<Msg> {
                 .placeholder("Search tags...")
                 .build()
                 .on_input(Msg::SearchTags)
-                .layout(grow()),
+                .map_node(|mut node| {
+                    node.layout.align_items = Align::Center;
+                    node.layout.min_size.height = Dimension::Px(FIELD_HEIGHT);
+                    node.layout.grow = 1.0;
+                    node.layout.basis = Dimension::Px(0.0);
+                    node.layout.min_size.width = Dimension::Px(0.0);
+                    node
+                }),
         )
         .child(
             button(cx, keys::TAGS_MODE, app.tag_view.mode.label())

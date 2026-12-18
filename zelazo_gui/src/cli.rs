@@ -121,17 +121,19 @@ fn run_parsed(args: impl IntoIterator<Item = String>) -> Result<String, CliError
             ..options.common.window_options()
         };
         let videos = Videos::new();
-        let mut app = Viewer::new(videos.clone());
-        let startup = options.path.map(|path| app.open(path));
+        let app = Viewer::new(videos.clone());
+        let path = options.path;
         run_app(app, window, move |harness| {
-            let harness = harness
+            let mut harness = harness
                 .size(size.0, size.1)
                 .theme(look::theme())
                 .assets(look::assets())
                 .videos(videos);
+            if let Some(path) = path {
+                harness.send(Msg::OpenPath(path));
+            }
             Server::new(harness)
         })?;
-        drop(startup);
         return Ok(String::new());
     }
     let pose = options.pose.unwrap_or(Pose::File);

@@ -54,6 +54,7 @@ runs *args:
 upgrade:
     cargo upgrade -i
     cargo update
+    cd zelazo_gui && cargo upgrade -i && cargo update
 
 [group('install')]
 install:
@@ -213,3 +214,28 @@ setup:
     fi
 
     echo "Gotowe - uruchom 'just doctor', żeby zweryfikować."
+
+# the zelazo port is its own cargo workspace: its recipes are in zelazo_gui/justfile
+[group('zelazo')]
+zelazo *args:
+    cd zelazo_gui && just {{args}}
+
+# the fixture files both viewers are compared on
+[group('compare')]
+fixture:
+    cargo run -q --example make_fixture --features fixture -- tmp/compare/fixture
+
+# screens of the Slint viewer and of the zelazo one side by side in data_storer (project dcmki-viewer-screens); needs Xvfb, xdotool and imagemagick
+[group('compare')]
+compare: fixture
+    cargo build
+    cd zelazo_gui && cargo build
+    bash scripts/compare/zelazo_shots.sh tmp/compare/zelazo tmp/compare/fixture
+    bash scripts/compare/slint_shots.sh tmp/compare/slint tmp/compare/fixture
+    python3 scripts/compare/upload.py --variant dark tmp/compare/slint tmp/compare/zelazo
+
+# only the screens of the zelazo viewer, to look at them (tmp/compare/zelazo)
+[group('compare')]
+screens: fixture
+    cd zelazo_gui && cargo build
+    bash scripts/compare/zelazo_shots.sh tmp/compare/zelazo tmp/compare/fixture

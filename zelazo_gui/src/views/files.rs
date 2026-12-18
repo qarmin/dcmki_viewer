@@ -17,6 +17,7 @@ const HEADER_ROW: f32 = 26.0;
 const FILE_ROW: f32 = 36.0;
 const PADDING: f32 = 8.0;
 const GAP: f32 = 6.0;
+const FILTER_HEIGHT: f32 = 30.0;
 const ACCENT_BAR: f32 = 3.0;
 const NONE: &str = "-";
 
@@ -122,7 +123,12 @@ pub fn panel(app: &Viewer, cx: &ViewCx) -> Element<Msg> {
     let filter = text_input(cx, keys::FILES_FILTER, "Filter files", filter_text)
         .placeholder("Filter files...")
         .build()
-        .on_input(Msg::FilterFiles);
+        .on_input(Msg::FilterFiles)
+        .map_node(|mut node| {
+            node.layout.align_items = Align::Center;
+            node.layout.min_size.height = Dimension::Px(FILTER_HEIGHT);
+            node
+        });
     let only_visible = dir.is_none_or(|dir| dir.only_visible);
     let toggle = text_button(
         keys::FILES_ONLY_VISIBLE,

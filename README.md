@@ -7,6 +7,10 @@ It is designed to be a lightweight and portable tool that allows you to quickly 
 <div align="center"><img src="https://github.com/user-attachments/assets/a91fa997-28f7-466d-87d5-2b6033536f1c" alt="img" /></div>
      
 
+## Frontends
+
+The viewer is written twice over one library: the Slint application (`cargo run -- <file or directory>`, the default) and an experimental one on the [zelazo](https://github.com/qarmin/zelazo) GUI framework (`cd zelazo_gui && cargo run -- <file or directory>`). `just compare` puts their screens side by side in data_storer.
+
 ## Opening DICOM files with a double click (Windows)
 
 Run the bundled script once - it writes a per-user association, so no administrator

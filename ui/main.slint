@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ListView, Palette } from "std-widgets.slint";
 import { LeftPanel } from "components/left_panel.slint";
 import { AboutDialog } from "components/about_dialog.slint";
 import { RightPanel } from "components/right_panel.slint";
@@ -8,6 +8,9 @@ export { TagItem, FrameItem, FileItem, CopyAction } from "types.slint";
 export component MainWindow inherits Window {
     title: "DICOM Viewer";
     background: #1a1b26;
+
+    // The whole UI is dark: the standard widgets must not follow a light system scheme.
+    init => { Palette.color-scheme = ColorScheme.dark; }
 
     //  Data properties
     in property <image> current-image;

@@ -17,3 +17,12 @@
 
 - The `.dcm` association is written per user by a script (`scripts/windows/`), never machine wide: no administrator rights needed.
 - Files without an extension (common in PACS exports) are handled through a context-menu entry rather than guessed by name.
+
+## Frontends
+
+- The loader, the tag model and the directory list are a library without a user interface (`src/lib.rs`), and Slint is behind the feature `slint-ui`. Why: a second frontend (zelazo) needs the same decoding and the same tag logic, and must not pull Slint in.
+- `zelazo_gui/` is its own cargo workspace, not a member of a workspace of the root: the root package stays a single crate with the Slint build untouched, and the zelazo crate has its own lock file and target directory. Why: zelazo is a path dependency on a moving local checkout, and its build must not disturb the shipping binary.
+- zelazo is a path dependency on `~/Projekty/Rust/zelazo`, as in `onvif_manager` and `cedinia_zelazo`. Why: the port finds gaps in zelazo and needs fixes at once; it moves to the git dependency when the project is released.
+- The zelazo frontend copies the look of the Slint one (same tokens, same sizes, same panels) so that the two can be compared pixel by pixel (`docs/COMPARISON.md`); where zelazo cannot do the same, the difference is listed there and in `docs/EXTERNAL_DEPS.md`.
+- The whole Slint UI is dark, so it sets `Palette.color-scheme` to dark: the standard widgets (buttons, search field) would otherwise follow a light system scheme.
+- Open: TODO decision - once the zelazo frontend is at parity, either replace the Slint one or ship both (the Slint one starts without a GPU on any workstation, which is the reason for it today).

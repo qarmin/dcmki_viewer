@@ -1,11 +1,11 @@
 use zelazo::{
     app::Element,
-    ir::{Align, Dimension, LayoutStyle, Size, tokens::color},
+    ir::{Align, Dimension, Justify, LayoutStyle, Size, tokens::color},
 };
 
 use crate::{
     Msg, Pick, Viewer, keys,
-    look::{Icon, IconButton, badge, filled, grow, line, row, tokens},
+    look::{Icon, IconButton, badge, filled, line, row, tokens},
 };
 
 const HEIGHT: f32 = 36.0;
@@ -59,8 +59,7 @@ pub fn toolbar(app: &Viewer) -> Element<Msg> {
         name.unwrap_or(NO_FILE),
         tokens::STRONG,
         if name.is_some() { color::ON_SURFACE } else { tokens::VR },
-    )
-    .layout(grow());
+    );
     let tags_tint = if app.show_tags {
         color::ACCENT
     } else {
@@ -70,6 +69,7 @@ pub fn toolbar(app: &Viewer) -> Element<Msg> {
         .layout(LayoutStyle {
             direction: zelazo::ir::FlexDirection::Row,
             align_items: Align::Center,
+            justify: Justify::Center,
             gap: GAP,
             shrink: 0.0,
             size: Size {

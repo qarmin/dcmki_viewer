@@ -8,10 +8,11 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 BIN=${BIN:-$ROOT/target/debug/dcmki_viewer}
 WIDTH=1700 HEIGHT=1000
 SETTLE=${SETTLE:-3}
-# Centres of the toolbar buttons and of the search box, in the window of the size above
-FILES_TOGGLE_X=24 TOOLBAR_Y=26
-ABOUT_X=1202
-TAGS_TOGGLE_X=1242
+# Centres of the toolbar buttons and of the search box, in the window of the size above. The Slint toolbar is centred, so the
+# toggle of the list is where the cluster of the file name of the first file (second.dcm) puts it, the others are for multi_frame.dcm.
+FILES_TOGGLE_X=450 TOOLBAR_Y=24
+ABOUT_X=830
+TAGS_TOGGLE_X=870
 SEARCH_X=1400 SEARCH_Y=64
 SEARCH_QUERY=patient
 export DISPLAY=:${COMPARE_DISPLAY:-96}
@@ -34,6 +35,8 @@ shot() {
     APP=$!
     sleep "$SETTLE"
     xdotool search --name . windowmove 0 0 windowsize "$WIDTH" "$HEIGHT" 2>/dev/null || true
+    # Without a window manager nothing has the keyboard focus, and the typed text would go nowhere
+    xdotool windowfocus "$(xdotool search --onlyvisible --name . | head -1)" 2>/dev/null || true
     sleep 1
     for action in "$@"; do eval "$action"; done
     import -window root "$OUT/$name.png"
