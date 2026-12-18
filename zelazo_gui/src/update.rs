@@ -1,8 +1,15 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
 
 use dcmki_viewer::{
     directory::{DirRow, filter_dir_entries, with_group_headers},
-    loader::{self, FileData, collect_file_paths, scan_single_file},
+    loader::{self, FileData},
+    scan::{Progress, ScanOutput, scan_directory},
     tags::{format_branch, rebuild_filtered},
 };
 use log::error;
@@ -15,11 +22,8 @@ use zelazo::{
 use crate::{
     CopyAction, ImageAction, Msg, Pick, Viewer,
     keys::{FRAME_SOURCE, thumbnail_source},
-    state::{Directory, Document, Scan},
+    state::{Directory, Document, LoadedFile, Scan},
 };
-
-/// A scan reports its progress after this many files.
-const PROGRESS_EVERY: usize = 16;
 
 fn rgba_frame(image: &imagia::Image) -> Option<VideoFrame> {
     let (width, height) = (image.width(), image.height());
@@ -81,13 +85,34 @@ impl Viewer {
                 }
             }
             Msg::OpenPath(path) => return self.open_path(&path),
-            Msg::SelectFile(path) => self.load_file(Path::new(&path)),
-            Msg::ScanProgress(current) => {
-                if let Some(scan) = self.dir.as_mut().and_then(|dir| dir.scanning.as_mut()) {
-                    scan.current = current;
+            Msg::SelectFile(path) => return self.load_task(Path::new(&path)),
+            Msg::ScanProgress(id, progress) => {
+                if let Some(scan) = self
+                    .dir
+                    .as_mut()
+                    .and_then(|dir| dir.scanning.as_mut())
+                    .filter(|scan| scan.id == id)
+                {
+                    scan.progress = progress;
                 }
             }
-            Msg::ScanDone(entries) => self.scan_done(entries),
+            Msg::ScanDone(id, output) => {
+                if let Some(path) = self.scan_done(id, *output) {
+                    return self.load_task(&path);
+                }
+            }
+            Msg::StopScan => {
+                if let Some(scan) = self.dir.as_ref().and_then(|dir| dir.scanning.as_ref()) {
+                    scan.stop.store(true, Ordering::Relaxed);
+                }
+            }
+            Msg::Loaded(loaded) => {
+                if loaded.id == self.load_counter
+                    && let Some(data) = loaded.take()
+                {
+                    self.set_document(Document::new(loaded.path.clone(), data));
+                }
+            }
             Msg::SelectFrame(index) => self.show_frame(index),
             Msg::StepFrame(step) => {
                 if let Some(doc) = &self.doc
@@ -185,7 +210,7 @@ impl Viewer {
             Pick::OpenFile => {
                 self.dir = None;
                 self.show_files = false;
-                self.load_file(path);
+                return self.load_task(path);
             }
             Pick::OpenFolder => return self.open_directory(path),
             Pick::ExportTags => self.export_tags(path),
@@ -199,74 +224,83 @@ impl Viewer {
         if path.is_dir() {
             self.open_directory(path)
         } else {
-            self.load_file(path);
-            Task::none()
+            self.load_task(path)
         }
     }
 
-    /// Starts the scan of `dir`: the paths to scan, or none when there is nothing to show.
-    fn begin_scan(&mut self, dir: &Path) -> Vec<PathBuf> {
-        let paths = collect_file_paths(dir);
-        if paths.is_empty() {
-            error!("No DICOM/PDF files found in: {}", dir.display());
-            return paths;
+    fn begin_scan(&mut self, dir: &Path) -> (u64, Arc<AtomicBool>) {
+        if let Some(scan) = self.dir.as_ref().and_then(|dir| dir.scanning.as_ref()) {
+            scan.stop.store(true, Ordering::Relaxed);
         }
+        self.scan_counter += 1;
+        let (id, stop) = (self.scan_counter, Arc::new(AtomicBool::new(false)));
         let only_visible = self.dir.as_ref().is_none_or(|previous| previous.only_visible);
         self.dir = Some(Directory {
             path: dir.to_string_lossy().into_owned(),
             scanning: Some(Scan {
-                current: 0,
-                total: paths.len(),
+                id,
+                progress: Progress::Collecting { visited: 0, found: 0 },
+                stop: Arc::clone(&stop),
             }),
             only_visible,
             ..Directory::default()
         });
-        paths
+        (id, stop)
     }
 
-    /// Scans `dir` on a worker and reports the progress; the list fills when the scan is done.
+    /// Scans `dir` on a worker thread, reporting progress; the list fills when the scan is done.
     fn open_directory(&mut self, dir: &Path) -> Task<Msg> {
-        let paths = self.begin_scan(dir);
-        if paths.is_empty() {
-            return Task::none();
-        }
+        let (id, stop) = self.begin_scan(dir);
+        let dir = dir.to_path_buf();
         Task::stream(move |sender| {
-            let mut entries = Vec::with_capacity(paths.len());
-            for (index, path) in paths.iter().enumerate() {
-                entries.push(scan_single_file(path));
-                if (index + 1) % PROGRESS_EVERY == 0 {
-                    sender.send(Msg::ScanProgress(index + 1));
-                }
-            }
-            Msg::ScanDone(entries)
+            let output = scan_directory(&dir, &stop, &|progress| sender.send(Msg::ScanProgress(id, progress)));
+            Msg::ScanDone(id, Box::new(output))
         })
     }
 
     /// Opens a file or a directory and waits for the scan: what a picture or a test starts from.
     pub fn open_blocking(&mut self, path: &Path) {
         if path.is_dir() {
-            let paths = self.begin_scan(path);
-            if !paths.is_empty() {
-                let entries = paths.iter().map(|path| scan_single_file(path)).collect();
-                self.scan_done(entries);
+            let (id, stop) = self.begin_scan(path);
+            let output = scan_directory(path, &stop, &|_| {});
+            let first = self.scan_done(id, output);
+            if let Some(path) = first {
+                self.load_file(&path);
             }
         } else {
             self.load_file(path);
         }
     }
 
-    fn scan_done(&mut self, mut entries: Vec<loader::DirFileEntry>) {
-        let Some(dir) = &mut self.dir else { return };
+    /// Stores the result of a scan; returns the file to show first.
+    fn scan_done(&mut self, id: u64, output: ScanOutput) -> Option<PathBuf> {
+        let dir = self
+            .dir
+            .as_mut()
+            .filter(|dir| dir.scanning.as_ref().is_some_and(|scan| scan.id == id))?;
+        dir.note = scan_note(&dir.path, &output);
+        let mut entries = output.entries;
         entries.sort_by(|a, b| a.sop_class.cmp(&b.sop_class).then(a.path.cmp(&b.path)));
         dir.entries = entries;
         dir.scanning = None;
         dir.refresh();
-        let first = filter_dir_entries(&dir.entries, "", true, dir.only_visible)
+        self.show_files = true;
+        filter_dir_entries(&dir.entries, "", true, dir.only_visible)
             .first()
-            .map(|entry| PathBuf::from(&entry.path));
-        if let Some(path) = first {
-            self.load_file(&path);
-        }
+            .map(|entry| PathBuf::from(&entry.path))
+    }
+
+    /// Reads `path` on a worker thread; the document appears when it is read.
+    fn load_task(&mut self, path: &Path) -> Task<Msg> {
+        self.load_counter += 1;
+        let (id, path) = (self.load_counter, path.to_path_buf());
+        Task::run(move || {
+            let data = loader::load(&path).unwrap_or_else(|e| {
+                error!("Error loading file: {e}");
+                empty_data()
+            });
+            Msg::Loaded(Arc::new(LoadedFile::new(id, path, data)))
+        })
     }
 
     pub fn load_file(&mut self, path: &Path) {
@@ -441,4 +475,38 @@ fn open_url(url: &str) {
     if let Err(e) = command.spawn() {
         error!("Cannot open {url}: {e}");
     }
+}
+
+/// The sentence that says what a scan found, also when it found nothing.
+fn scan_note(dir: &str, output: &ScanOutput) -> String {
+    let seconds = output.elapsed.as_secs_f32();
+    if output.cancelled {
+        return format!(
+            "Stopped after {seconds:.1} s: read {} files, {} viewable",
+            output.entries.len(),
+            output.viewable
+        );
+    }
+    if output.entries.is_empty() {
+        return format!(
+            "No DICOM or PDF files found in {dir} ({} entries looked at)",
+            output.visited
+        );
+    }
+    if output.viewable == 0 {
+        return format!(
+            "Found {} files in {seconds:.1} s, none with an image or a PDF (Show all lists them)",
+            output.entries.len()
+        );
+    }
+    let hidden = output.entries.len() - output.viewable;
+    format!(
+        "Imported {} files in {seconds:.1} s{}",
+        output.viewable,
+        if hidden == 0 {
+            String::new()
+        } else {
+            format!(", {hidden} without an image")
+        }
+    )
 }

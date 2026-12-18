@@ -32,7 +32,7 @@ fn format_bytes(n: u64) -> String {
     }
 }
 
-fn is_supported_file(path: &Path) -> bool {
+pub(crate) fn is_supported_file(path: &Path) -> bool {
     let ext = path.extension().and_then(|e| e.to_str()).map(str::to_lowercase);
     match ext.as_deref() {
         Some("dcm") => true,

@@ -449,7 +449,7 @@ export component MainWindow inherits Window {
             spacing: 20px;
 
             Text {
-                text: "Scanning directory...";
+                text: root.loading-total > 0 ? "Reading files..." : "Looking for files...";
                 font-size: 22px;
                 font-weight: 700;
                 color: #c0caf5;
@@ -457,7 +457,9 @@ export component MainWindow inherits Window {
             }
 
             Text {
-                text: root.loading-current + " / " + root.loading-total;
+                text: root.loading-total > 0
+                    ? root.loading-current + " / " + root.loading-total
+                    : root.loading-current + " files found";
                 font-size: 16px;
                 color: #7aa2f7;
                 horizontal-alignment: center;

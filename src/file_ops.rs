@@ -3,12 +3,13 @@ use std::{
     collections::HashSet,
     path::Path,
     rc::Rc,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
 };
 
 use dcmki_viewer::{
     directory::{filter_dir_entries, with_group_headers},
-    loader::{self, LazyPixelDecoder, collect_file_paths, load, scan_single_file},
+    loader::{self, LazyPixelDecoder, load},
+    scan::{Progress, ScanOutput, scan_directory},
     tags::TagItem,
 };
 use imagia::{ColorType, Image as Frame};
@@ -129,63 +130,57 @@ pub fn apply_directory_async(
     collapsed: Rc<RefCell<HashSet<i32>>>,
     only_visible: bool,
 ) -> Rc<Timer> {
-    let paths = collect_file_paths(dir);
-    let total = paths.len();
-
-    if total == 0 {
-        error!("No DICOM/PDF files found in: {}", dir.display());
-        return Rc::new(Timer::default());
-    }
-
     window.set_dir_mode(true);
     window.set_dir_path(dir.to_string_lossy().as_ref().into());
     window.set_loading(true);
     window.set_loading_current(0);
-    window.set_loading_total(total as i32);
+    window.set_loading_total(0);
 
-    // Background thread sends scanned entries through a channel.
-    let (tx, rx) = std::sync::mpsc::channel::<loader::DirFileEntry>();
+    // The walk and the reading of the files run on worker threads; the timer only looks at the shared state.
+    let shared: Arc<Mutex<(Progress, Option<ScanOutput>)>> =
+        Arc::new(Mutex::new((Progress::Collecting { visited: 0, found: 0 }, None)));
+    let (worker, dir) = (Arc::clone(&shared), dir.to_path_buf());
     std::thread::spawn(move || {
-        for path in paths {
-            let entry = scan_single_file(&path);
-            if tx.send(entry).is_err() {
-                break;
-            }
-        }
+        let stop = AtomicBool::new(false);
+        let output = scan_directory(&dir, &stop, &|progress| {
+            worker.lock().unwrap_or_else(PoisonError::into_inner).0 = progress;
+        });
+        worker.lock().unwrap_or_else(PoisonError::into_inner).1 = Some(output);
     });
 
-    let rx = Arc::new(Mutex::new(rx));
-    let results: Rc<RefCell<Vec<loader::DirFileEntry>>> = Rc::new(RefCell::new(Vec::new()));
-    let received = Rc::new(std::cell::Cell::new(0usize));
-
     let window_weak = window.as_weak();
-    let results_cb = results;
-    let received_cb = received;
-
     let timer = Rc::new(Timer::default());
     let timer_ref = timer.clone();
-    timer.start(TimerMode::Repeated, std::time::Duration::from_millis(16), move || {
-        // Drain whatever the background thread has produced so far.
-        {
-            let lock = rx.lock().unwrap();
-            while let Ok(entry) = lock.try_recv() {
-                results_cb.borrow_mut().push(entry);
-                received_cb.set(received_cb.get() + 1);
-            }
-        }
-
-        let count = received_cb.get();
+    timer.start(TimerMode::Repeated, std::time::Duration::from_millis(50), move || {
         let Some(w) = window_weak.upgrade() else { return };
-        w.set_loading_current(count as i32);
+        let (progress, output) = {
+            let mut state = shared.lock().unwrap_or_else(PoisonError::into_inner);
+            (state.0, state.1.take())
+        };
+        let Some(output) = output else {
+            match progress {
+                Progress::Collecting { found, .. } => {
+                    w.set_loading_current(found as i32);
+                    w.set_loading_total(0);
+                }
+                Progress::Checking { done, total } => {
+                    w.set_loading_current(done as i32);
+                    w.set_loading_total(total as i32);
+                }
+            }
+            return;
+        };
 
-        if count < total {
+        timer_ref.stop();
+        if output.entries.is_empty() {
+            error!(
+                "No DICOM/PDF files found in the directory ({} entries looked at)",
+                output.visited
+            );
+            w.set_loading(false);
             return;
         }
-
-        // --- All files scanned - stop the timer.
-        timer_ref.stop();
-
-        let mut entries = results_cb.borrow().clone();
+        let mut entries = output.entries;
         // Default: sort by SOP class, then path.
         entries.sort_by(|a, b| a.sop_class.cmp(&b.sop_class).then(a.path.cmp(&b.path)));
         *all_dir_entries_store.borrow_mut() = entries.clone();

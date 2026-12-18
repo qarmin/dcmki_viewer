@@ -11,7 +11,7 @@ mod views;
 
 pub use cli::{USAGE, harness, run};
 pub use msg::{CopyAction, ImageAction, Menu, Msg, Pick};
-pub use state::{Directory, Document, FilterMode, Scan, TagView};
+pub use state::{Directory, Document, FilterMode, LoadedFile, Scan, TagView};
 use zelazo::{
     app::{App, Element, Task, ViewCx},
     video::Videos,
@@ -46,6 +46,9 @@ pub struct Viewer {
     pub tags_width: f32,
     pub tag_view: TagView,
     pub menu: Option<Menu>,
+    /// Numbers of the last scan and of the last file read: an answer with an older number is dropped.
+    scan_counter: u64,
+    load_counter: u64,
 }
 
 impl Viewer {
@@ -64,6 +67,8 @@ impl Viewer {
             tags_width: TAGS_WIDTH,
             tag_view: TagView::default(),
             menu: None,
+            scan_counter: 0,
+            load_counter: 0,
         }
     }
 }

@@ -1,7 +1,9 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
-use dcmki_viewer::loader::DirFileEntry;
+use dcmki_viewer::scan::{Progress, ScanOutput};
 use zelazo::widgets::ZoomInput;
+
+use crate::state::LoadedFile;
 
 /// What a file chooser was opened for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,8 +69,10 @@ pub enum Msg {
     Chosen(Pick, Vec<PathBuf>),
     OpenPath(PathBuf),
     SelectFile(String),
-    ScanProgress(usize),
-    ScanDone(Vec<DirFileEntry>),
+    ScanProgress(u64, Progress),
+    ScanDone(u64, Box<ScanOutput>),
+    StopScan,
+    Loaded(Arc<LoadedFile>),
     SelectFrame(usize),
     StepFrame(isize),
     Zoom(ZoomInput),

@@ -146,6 +146,11 @@ pub fn panel(app: &Viewer, cx: &ViewCx) -> Element<Msg> {
         .map(|doc| doc.file_name.as_str())
         .filter(|name| !name.is_empty())
         .unwrap_or(NONE);
+    let note = Element::text(keys::FILES_NOTE, dir.map_or("", |dir| dir.note.as_str()).to_owned()).style(Style {
+        typography: Some(Token::new(tokens::CAPTION)),
+        foreground: Some(Token::new(tokens::TEXT_HINT)),
+        ..Style::default()
+    });
     Element::container(keys::FILES_PANEL)
         .layout(LayoutStyle {
             direction: FlexDirection::Column,
@@ -179,5 +184,6 @@ pub fn panel(app: &Viewer, cx: &ViewCx) -> Element<Msg> {
         .child(filter)
         .child(toggle)
         .child(list)
+        .child(note)
         .child(line(keys::FILES_CURRENT, name, tokens::TINY, tokens::TEXT_HINT))
 }

@@ -1,3 +1,4 @@
+use dcmki_viewer::scan::Progress;
 use zelazo::{
     app::{Element, ViewCx},
     ir::{
@@ -29,8 +30,8 @@ pub fn overlays(app: &Viewer, cx: &ViewCx) -> Vec<Element<Msg>> {
     if app.show_about {
         all.push(about(cx));
     }
-    if let Some(scan) = app.dir.as_ref().and_then(|dir| dir.scanning) {
-        all.push(loading(scan.current, scan.total));
+    if let Some(scan) = app.dir.as_ref().and_then(|dir| dir.scanning.as_ref()) {
+        all.push(loading(scan.progress));
     }
     all
 }
@@ -157,8 +158,19 @@ fn about(_cx: &ViewCx) -> Element<Msg> {
     full_window("about-overlay", tokens::SCRIM).child(card)
 }
 
-fn loading(current: usize, total: usize) -> Element<Msg> {
-    let share = if total == 0 { 0.0 } else { current as f32 / total as f32 };
+fn loading(progress: Progress) -> Element<Msg> {
+    let (title, count, share) = match progress {
+        Progress::Collecting { visited, found } => (
+            "Looking for files...",
+            format!("{found} candidates among {visited} entries"),
+            0.0,
+        ),
+        Progress::Checking { done, total } => (
+            "Reading files...",
+            format!("{done} / {total}"),
+            if total == 0 { 0.0 } else { done as f32 / total as f32 },
+        ),
+    };
     let bar = Element::container("loading-bar")
         .layout(LayoutStyle {
             size: fixed(BAR.0, BAR.1),
@@ -192,17 +204,14 @@ fn loading(current: usize, total: usize) -> Element<Msg> {
             gap: 20.0,
             ..LayoutStyle::default()
         })
-        .child(line(
-            "loading-title",
-            "Scanning directory...",
-            tokens::TITLE,
-            color::ON_SURFACE,
-        ))
-        .child(line(
-            "loading-count",
-            format!("{current} / {total}"),
-            tokens::LOADING_COUNT,
-            color::ACCENT,
-        ))
+        .child(line("loading-title", title, tokens::TITLE, color::ON_SURFACE))
+        .child(line("loading-count", count, tokens::LOADING_COUNT, color::ACCENT))
         .child(bar)
+        .child(text_button(
+            keys::LOADING_CANCEL,
+            "Cancel",
+            fixed(90.0, 30.0),
+            color::ON_SURFACE,
+            Msg::StopScan,
+        ))
 }

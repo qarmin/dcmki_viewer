@@ -1,8 +1,13 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::HashSet,
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
+};
 
 use dcmki_viewer::{
     directory::DirRow,
     loader::{DirFileEntry, FileData, LazyPixelDecoder, TagEntry},
+    scan::Progress,
     tags::TagItem,
 };
 use imagia::Image;
@@ -98,12 +103,16 @@ pub struct Directory {
     pub scanning: Option<Scan>,
     pub filter: String,
     pub only_visible: bool,
+    /// What the last scan found, in a sentence; also when it found nothing.
+    pub note: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A scan under way: its number (a newer scan makes older answers stale), the last progress and the flag that stops it.
+#[derive(Clone, Debug)]
 pub struct Scan {
-    pub current: usize,
-    pub total: usize,
+    pub id: u64,
+    pub progress: Progress,
+    pub stop: Arc<AtomicBool>,
 }
 
 /// What the search box and the folded sequences make of the tag list.
@@ -113,4 +122,34 @@ pub struct TagView {
     pub mode: FilterMode,
     pub collapsed: HashSet<i32>,
     pub rows: Vec<TagItem>,
+}
+
+/// A file read on a worker thread, handed to the application once.
+pub struct LoadedFile {
+    pub id: u64,
+    pub path: PathBuf,
+    data: Mutex<Option<FileData>>,
+}
+
+impl LoadedFile {
+    pub fn new(id: u64, path: PathBuf, data: FileData) -> Self {
+        Self {
+            id,
+            path,
+            data: Mutex::new(Some(data)),
+        }
+    }
+
+    pub fn take(&self) -> Option<FileData> {
+        self.data.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+impl std::fmt::Debug for LoadedFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoadedFile")
+            .field("id", &self.id)
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
 }

@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 dcmki_viewer = { path = "..", default-features = false }
+handsome_logger = "0.10.0"
 imagia = { version = "0.2.0", default-features = false, features = ["resize"] }
 log = "0.4.35"
 thiserror = "2.0.21"

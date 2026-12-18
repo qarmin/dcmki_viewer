@@ -124,6 +124,7 @@ fn a_file_of_the_list_opens_when_pressed() {
         .position(|row| !row.is_header && Path::new(&row.path) != first)
         .unwrap();
     ui.click(keys::file_row(other).as_str()).unwrap();
+    ui.settle();
     assert_ne!(ui.app().doc.as_ref().unwrap().path, first);
 }
 
@@ -162,4 +163,62 @@ fn a_frame_of_a_lazy_file_is_decoded_on_demand() {
 fn every_frame_of_these_screens_is_free_of_diagnostics() {
     let mut ui = opened("multi_frame.dcm");
     assert!(ui.tree().unwrap().diagnostics.is_empty());
+}
+
+fn many_files(count: usize) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("many-{count}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = fixture().join("single.dcm");
+    for index in 0..count {
+        let target = dir.join(format!("sub{}/file{index}.dcm", index % 7));
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        if !target.exists() {
+            std::fs::copy(&source, target).unwrap();
+        }
+    }
+    dir
+}
+
+#[test]
+fn a_directory_scan_runs_in_the_background_and_ends_with_a_summary() {
+    let mut ui = harness(Viewer::new(Videos::new()), WINDOW);
+    ui.send(Msg::OpenPath(many_files(40)));
+    assert!(ui.app().dir.as_ref().unwrap().scanning.is_some() || ui.app().dir.as_ref().unwrap().rows.len() > 1);
+    ui.settle();
+    let dir = ui.app().dir.as_ref().unwrap();
+    assert!(dir.scanning.is_none());
+    assert_eq!(dir.entries.len(), 40);
+    assert!(dir.note.starts_with("Imported 40 files"), "{}", dir.note);
+    assert!(ui.app().doc.is_some(), "the first file is shown");
+    assert!(ui.app().show_files);
+}
+
+#[test]
+fn a_directory_without_dicom_files_says_so() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("empty-dir");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("notes.txt"), "x").unwrap();
+    let mut ui = harness(Viewer::new(Videos::new()), WINDOW);
+    ui.send(Msg::OpenPath(dir));
+    ui.settle();
+    let dir = ui.app().dir.as_ref().unwrap();
+    assert!(dir.note.starts_with("No DICOM or PDF files found"), "{}", dir.note);
+    assert!(ui.app().show_files, "the note is visible");
+    assert!(has(&mut ui, keys::FILES_NOTE));
+}
+
+#[test]
+fn a_scan_can_be_stopped() {
+    let big = many_files(40);
+    let mut ui = harness(Viewer::new(Videos::new()), WINDOW);
+    ui.send(Msg::OpenPath(big));
+    ui.send(Msg::StopScan);
+    ui.settle();
+    let dir = ui.app().dir.as_ref().unwrap();
+    assert!(dir.scanning.is_none());
+    assert!(
+        dir.note.starts_with("Stopped") || dir.note.starts_with("Imported"),
+        "{}",
+        dir.note
+    );
 }

@@ -37,6 +37,8 @@ pub const ABOUT_DIALOG: &str = "about-dialog";
 pub const ABOUT_CLOSE: &str = "about-close";
 pub const ABOUT_REPO: &str = "about-repo";
 pub const LOADING: &str = "loading";
+pub const LOADING_CANCEL: &str = "loading-cancel";
+pub const FILES_NOTE: &str = "files-note";
 
 /// The source name of the picture shown in the viewer.
 pub const FRAME_SOURCE: &str = "frame";
