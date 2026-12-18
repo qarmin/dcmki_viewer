@@ -10,7 +10,7 @@ A crate with a library part that has no user interface (`loader`, `tags`, `direc
 - `src/loader/` turns a path into a `FileData` (`types.rs`): decoded frames or a `LazyPixelDecoder`, the tag list (`TagEntry`), the SOP class name and an image summary. `dicom.rs` reads the object, `pixel.rs` decodes one frame with `imagia` (frame bytes from the object, gray frames windowed to 8 bits from Rescale, Window Center/Width and Photometric Interpretation), `pdf.rs` renders encapsulated PDFs page by page with `hayro`.
 - `src/visual_field/` renders Ophthalmic Visual Field Static Perimetry objects to images. `data.rs` extracts the report model from the DICOM object, `panels.rs`, `patterns.rs`, `grayscale.rs`, `layout.rs` and `svg_helpers.rs` build one SVG, `render.rs` rasterises it with `resvg`.
 - `src/tags.rs` the tag model (`TagItem`), filtering, collapsing and formatting of the tag tree; no clipboard.
-- `src/scan.rs` the directory scan off the UI thread: the walk (`collect_paths`, progress and a stop flag) and then the classes of the files read on all cores (`scan_directory`), progress through a callback and to the log every two seconds, the result with counts and time (`ScanOutput`).
+- `src/scan.rs` the directory scan off the UI thread: the walk (`collect_paths`, level by level on all cores with rayon, symlinks to directories not followed, progress and a stop flag) and then the classes of the files read on all cores (`scan_directory`), progress through a callback and to the log every two seconds, the result with counts and time (`ScanOutput`).
 - `src/directory.rs` the directory list: filtering, sorting and the group header rows (`DirRow`).
 - `src/error.rs` the single error type.
 

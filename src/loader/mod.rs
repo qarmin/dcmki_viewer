@@ -3,12 +3,12 @@ mod pdf;
 mod pixel;
 mod types;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use ::dicom::object::open_file;
+use ::dicom::object::OpenFileOptions;
 pub use dicom::get_storage_sop_class_name;
 use dicom_dictionary_std::{
-    tags::{ENCAPSULATED_DOCUMENT, PIXEL_DATA, SOP_CLASS_UID},
+    tags::{ENCAPSULATED_DOCUMENT, PIXEL_DATA, ROWS, SOP_CLASS_UID},
     uids::OPHTHALMIC_VISUAL_FIELD_STATIC_PERIMETRY_MEASUREMENTS_STORAGE,
 };
 pub use types::{ContentKind, DirFileEntry, FileData, LazyPixelDecoder, TagEntry};
@@ -56,27 +56,6 @@ fn has_dicom_preamble(path: &Path) -> bool {
     &buf[128..132] == b"DICM"
 }
 
-/// Recursively collect all .dcm paths under `dir`, sorted.
-pub fn collect_file_paths(dir: &Path) -> Vec<PathBuf> {
-    let mut result = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current) = stack.pop() {
-        let Ok(read_dir) = std::fs::read_dir(&current) else {
-            continue;
-        };
-        for entry in read_dir.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.is_file() && is_supported_file(&path) {
-                result.push(path);
-            }
-        }
-    }
-    result.sort();
-    result
-}
-
 /// Read metadata (SOP class + content kind) for a single file - no pixel decoding.
 pub fn scan_single_file(path: &Path) -> DirFileEntry {
     let path_str = path.to_string_lossy().into_owned();
@@ -95,7 +74,7 @@ pub fn scan_single_file(path: &Path) -> DirFileEntry {
         };
     }
 
-    let Ok(obj) = open_file(path) else {
+    let Ok(obj) = OpenFileOptions::new().read_until(PIXEL_DATA).open_file(path) else {
         return DirFileEntry {
             path: path_str,
             sop_class: "DICOM".to_string(),
@@ -123,7 +102,7 @@ pub fn scan_single_file(path: &Path) -> DirFileEntry {
 
     let kind = if encapsulated_pdf {
         ContentKind::EncapsulatedPdf
-    } else if obj.get(PIXEL_DATA).is_some() || sop_uid == OPHTHALMIC_VF_UID {
+    } else if obj.get(ROWS).is_some() || sop_uid == OPHTHALMIC_VF_UID {
         ContentKind::PixelData
     } else {
         ContentKind::Other
