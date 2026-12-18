@@ -15,12 +15,12 @@ use zelazo::{
 use crate::{Menu, Msg, Viewer, WINDOW, look};
 
 pub const USAGE: &str = "usage:
-  dcmki_viewer_zelazo [PATH] [--gui] [--stdio | --control SOCKET] [--window WxH]
+  dcmki_viewer [PATH] [--gui] [--stdio | --control SOCKET] [--window WxH]
     the viewer; PATH is a DICOM or PDF file, or a directory to scan
-  dcmki_viewer_zelazo [PATH] --png FILE [--screen NAME] [--window WxH]
+  dcmki_viewer [PATH] --png FILE [--screen NAME] [--window WxH]
     one picture; --screen is file (default), directory, about, search, tags_hidden or menu
-  dcmki_viewer_zelazo [PATH] --stdio | --mcp    control protocol on stdin and stdout
-  dcmki_viewer_zelazo [PATH] --explore SEED [--explore-steps N]    the explorer without a window";
+  dcmki_viewer [PATH] --stdio | --mcp    control protocol on stdin and stdout
+  dcmki_viewer [PATH] --explore SEED [--explore-steps N]    the explorer without a window";
 
 zelazo::ir::named_enum! {
     enum Flag: "option" {

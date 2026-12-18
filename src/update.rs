@@ -6,12 +6,6 @@ use std::{
     },
 };
 
-use dcmki_viewer::{
-    directory::{DirRow, filter_dir_entries, with_group_headers},
-    loader::{self, FileData},
-    scan::{Progress, ScanOutput, scan_directory},
-    tags::{format_branch, rebuild_filtered},
-};
 use log::error;
 use zelazo::{
     app::{FileDialog, Task},
@@ -21,8 +15,12 @@ use zelazo::{
 
 use crate::{
     CopyAction, ImageAction, Msg, Pick, Viewer,
+    directory::{DirRow, filter_dir_entries, with_group_headers},
     keys::{FRAME_SOURCE, thumbnail_source},
+    loader::{self, FileData},
+    scan::{Progress, ScanOutput, scan_directory},
     state::{Directory, Document, LoadedFile, Scan},
+    tags::{format_branch, rebuild_filtered},
 };
 
 fn rgba_frame(image: &imagia::Image) -> Option<VideoFrame> {

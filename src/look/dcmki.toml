@@ -3,7 +3,7 @@ name = "dcmki"
 text_coverage = "linear"
 focus_ring_width = 0.0
 extends = "dark"
-# The look of the Slint viewer: Tokyo Night colors from ui/main.slint and ui/components/*.slint.
+# The look of the viewer: Tokyo Night colors.
 
 [radius]
 sm = 4
@@ -26,7 +26,7 @@ selection = "#1e3a5f"
 text_disabled = "#414868"
 scrim = "#1a1b26cc"
 focus_ring = "#7aa2f7"
-# What the Slint file has as literals
+# Literal sizes
 text_secondary = "#a9b1d6"
 text_hint = "#565f89"
 button_hover = "#2f3d5c"

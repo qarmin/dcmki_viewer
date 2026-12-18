@@ -6,12 +6,12 @@ default:
     @just --list
 
 [group('run')]
-run file:
-    cargo run -- {{file}}
+run *args:
+    cargo run -- {{args}}
 
 [group('run')]
-runr file:
-    cargo run --profile rdebug -- {{file}}
+runr *args:
+    cargo run --profile fast_release -- {{args}}
 
 [group('misc')]
 build:
@@ -20,23 +20,23 @@ build:
 # Execute as
 # just heaptrack .; heaptrack_gui "$(ls -t heaptrack.* 2>/dev/null | head -n1)"
 [group('profiling')]
-heaptrack file:
+heaptrack *args:
     cargo build --profile rdebug
-    RUST_LOG=debug heaptrack target/rdebug/dcmki_viewer {{file}}
+    RUST_LOG=debug heaptrack target/rdebug/dcmki_viewer {{args}}
 
 # Execute as
 # just hotspot .;hotspot perf.data
 [group('profiling')]
-hotspot file:
+hotspot *args:
     cargo build --profile rdebug
-    RUST_LOG=debug perf record -o perf.data --call-graph dwarf,8192 --aio -z --sample-cpu target/rdebug/dcmki_viewer {{file}}
+    RUST_LOG=debug perf record -o perf.data --call-graph dwarf,8192 --aio -z --sample-cpu target/rdebug/dcmki_viewer {{args}}
 
 # Execute as
 # just samply .
 [group('profiling')]
-samply file:
+samply *args:
     cargo build --profile rdebug
-    samply record target/rdebug/dcmki_viewer {{file}}
+    samply record target/rdebug/dcmki_viewer {{args}}
 
 [group('run')]
 runv *args:
@@ -54,7 +54,6 @@ runs *args:
 upgrade:
     cargo upgrade -i
     cargo update
-    cd zelazo_gui && cargo upgrade -i && cargo update
 
 [group('install')]
 install:
@@ -215,27 +214,9 @@ setup:
 
     echo "Gotowe - uruchom 'just doctor', żeby zweryfikować."
 
-# the zelazo port is its own cargo workspace: its recipes are in zelazo_gui/justfile
-[group('zelazo')]
-zelazo *args:
-    cd zelazo_gui && just {{args}}
-
-# the fixture files both viewers are compared on
-[group('compare')]
-fixture:
-    cargo run -q --example make_fixture --features fixture -- tmp/compare/fixture
-
-# screens of the Slint viewer and of the zelazo one side by side in data_storer (project dcmki-viewer-screens); needs Xvfb, xdotool and imagemagick
-[group('compare')]
-compare: fixture
+# screens of the viewer for a look (tmp/compare/screens); needs Xvfb, xdotool and imagemagick
+[group('run')]
+screens:
     cargo build
-    cd zelazo_gui && cargo build
-    bash scripts/compare/zelazo_shots.sh tmp/compare/zelazo tmp/compare/fixture
-    bash scripts/compare/slint_shots.sh tmp/compare/slint tmp/compare/fixture
-    python3 scripts/compare/upload.py --variant dark tmp/compare/slint tmp/compare/zelazo
-
-# only the screens of the zelazo viewer, to look at them (tmp/compare/zelazo)
-[group('compare')]
-screens: fixture
-    cd zelazo_gui && cargo build
-    bash scripts/compare/zelazo_shots.sh tmp/compare/zelazo tmp/compare/fixture
+    cargo run -q --example make_fixture --features fixture -- tmp/compare/fixture
+    bash scripts/compare/screens.sh tmp/compare/screens tmp/compare/fixture

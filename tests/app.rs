@@ -5,7 +5,7 @@ use std::{
     sync::OnceLock,
 };
 
-use dcmki_viewer_zelazo::{Menu, Msg, Viewer, WINDOW, harness, keys};
+use dcmki_viewer::{Menu, Msg, Viewer, WINDOW, harness, keys};
 use zelazo::{
     app::{App, Key},
     test::Harness,

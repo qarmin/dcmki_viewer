@@ -4,8 +4,8 @@ set -euo pipefail
 OUT=$(realpath -m "$1")
 FIXTURE=$(realpath "$2")
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-BIN=${BIN:-$ROOT/zelazo_gui/target/debug/dcmki_viewer_zelazo}
-[ -x "$BIN" ] || { echo "no binary at $BIN, build it first (cd zelazo_gui && cargo build)" >&2; exit 1; }
+BIN=${BIN:-$ROOT/target/debug/dcmki_viewer}
+[ -x "$BIN" ] || { echo "no binary at $BIN, build it first (cargo build)" >&2; exit 1; }
 mkdir -p "$OUT"
 shot() { "$BIN" "${@:3}" --png "$OUT/$1.png" --screen "$2" >/dev/null; }
 shot empty__main file

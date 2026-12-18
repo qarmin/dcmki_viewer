@@ -1,4 +1,4 @@
-//! The look of the Slint viewer on zelazo primitives: its theme, tokens, icons and the pieces every panel is made of.
+//! The look of the viewer on zelazo primitives: its theme, tokens, icons and the pieces every panel is made of.
 
 mod icons;
 pub mod tokens;

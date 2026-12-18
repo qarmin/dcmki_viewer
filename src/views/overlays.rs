@@ -1,4 +1,3 @@
-use dcmki_viewer::scan::Progress;
 use zelazo::{
     app::{Element, ViewCx},
     ir::{
@@ -11,6 +10,7 @@ use zelazo::{
 use crate::{
     AUTHOR, CopyAction, ImageAction, LICENSE, Menu, Msg, REPO_URL, VERSION, Viewer, keys,
     look::{boxed, divider_line, fixed, line, row, text_button, tokens},
+    scan::Progress,
 };
 
 const CARD_WIDTH: f32 = 560.0;
@@ -123,7 +123,7 @@ fn about(_cx: &ViewCx) -> Element<Msg> {
             line("about-title", "DICOM Viewer", tokens::TITLE, color::ACCENT),
             line(
                 "about-version",
-                format!("dcmki_viewer_zelazo v{VERSION}"),
+                format!("dcmki_viewer v{VERSION}"),
                 tokens::BODY,
                 tokens::TEXT_HINT,
             ),

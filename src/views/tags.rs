@@ -1,4 +1,3 @@
-use dcmki_viewer::tags::TagItem;
 use zelazo::{
     app::{Element, ViewCx},
     ir::{Align, Cursor, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, Style, tokens::color},
@@ -8,6 +7,7 @@ use zelazo::{
 use crate::{
     Menu, Msg, Pick, Viewer, keys,
     look::{Icon, column, divider_line, grow, icon, line, row, tokens, turned, windowed},
+    tags::TagItem,
 };
 
 const HEADER_ROW: f32 = 28.0;

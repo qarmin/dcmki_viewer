@@ -4,13 +4,14 @@ use std::{
     sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
 };
 
-use dcmki_viewer::{
+use imagia::Image;
+
+use crate::{
     directory::DirRow,
     loader::{DirFileEntry, FileData, LazyPixelDecoder, TagEntry},
     scan::Progress,
     tags::TagItem,
 };
-use imagia::Image;
 
 /// How the tag search treats its matches: only them, with their ancestors, or with ancestors and descendants.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,7 +39,7 @@ impl FilterMode {
         }
     }
 
-    /// The number `dcmki_viewer::tags::rebuild_filtered` takes.
+    /// The number `crate::tags::rebuild_filtered` takes.
     pub const fn index(self) -> i32 {
         match self {
             Self::Simple => 0,

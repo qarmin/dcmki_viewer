@@ -1,9 +1,11 @@
 use std::{path::PathBuf, sync::Arc};
 
-use dcmki_viewer::scan::{Progress, ScanOutput};
 use zelazo::widgets::ZoomInput;
 
-use crate::state::LoadedFile;
+use crate::{
+    scan::{Progress, ScanOutput},
+    state::LoadedFile,
+};
 
 /// What a file chooser was opened for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

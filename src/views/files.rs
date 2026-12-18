@@ -1,4 +1,3 @@
-use dcmki_viewer::directory::DirRow;
 use zelazo::{
     app::{Element, ViewCx},
     ir::{
@@ -9,7 +8,9 @@ use zelazo::{
 };
 
 use crate::{
-    Msg, Viewer, keys,
+    Msg, Viewer,
+    directory::DirRow,
+    keys,
     look::{boxed, fixed, line, row, text_button, tokens, windowed},
 };
 
