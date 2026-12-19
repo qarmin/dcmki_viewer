@@ -19,6 +19,6 @@
 
 ## GUI
 
-- zelazo is a path dependency on `~/Projekty/Rust/zelazo`, as in `onvif_manager` and `cedinia_zelazo`. Why: the viewer finds gaps in zelazo and needs fixes at once; it moves to the git dependency when the project is released.
+- zelazo is a git dependency (`github.com/qarmin/zelazo`). Why: the project is released, so it must build from a clean checkout.
 - The loader, the tag model, the directory list and the scan stay free of any UI type (`src/lib.rs` modules). Why: they are testable without a window.
 - The app starts with an empty window when no path is given. Why: the viewer is also launched from a shortcut or a file manager without arguments.

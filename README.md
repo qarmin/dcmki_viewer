@@ -9,7 +9,7 @@ It is designed to be a lightweight and portable tool that allows you to quickly 
 
 ## Usage
 
-`dcmki_viewer [FILE or DIRECTORY]` - without an argument the window opens empty (open a file or a folder from the toolbar or drop it in). From source: `just run [path]`. The GUI is built on [zelazo](https://github.com/qarmin/zelazo), a local checkout next to this repository (`../zelazo`).
+`dcmki_viewer [FILE or DIRECTORY]` - without an argument the window opens empty (open a file or a folder from the toolbar or drop it in). From source: `just run [path]`. The GUI is built on [zelazo](https://github.com/qarmin/zelazo).
 
 ## Opening DICOM files with a double click (Windows)
 

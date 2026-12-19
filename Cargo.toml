@@ -24,13 +24,12 @@ dicom = { version = "0.10", default-features = false, features = ["inventory-reg
 dicom-dictionary-std = { version = "0.10", default-features = false, features = ["sop-class", "transfer-syntax"] }
 handsome_logger = "0.10.0"
 hayro = "0.10.0"
-imagia = { version = "0.2.0", default-features = false, features = ["jpeg", "jpeg-lossless", "jpeg-ls", "jpeg2000", "htj2k", "rle", "resize"] }
+imagia = { version = "0.3.0", default-features = false, features = ["jpeg", "jpeg-lossless", "jpeg-ls", "jpeg2000", "htj2k", "rle", "resize"] }
 log = "0.4.35"
 rayon = "1.12.0"
 resvg = "0.51"
 thiserror = "2.0.21"
-# Path dependency on the local checkout, like the other zelazo applications here.
-zelazo = { path = "../zelazo/crates/zelazo", default-features = false, features = ["wgpu", "cpu", "x11", "wayland", "wayland-csd", "system-fonts", "clipboard", "svg", "protocol", "test", "file-portal"] }
+zelazo = { git = "https://github.com/qarmin/zelazo", default-features = false, features = ["wgpu", "cpu", "x11", "wayland", "wayland-csd", "system-fonts", "clipboard", "svg", "protocol", "test", "file-portal"] }
 
 [dev-dependencies]
 dcmki_viewer = { path = ".", features = ["fixture"] }

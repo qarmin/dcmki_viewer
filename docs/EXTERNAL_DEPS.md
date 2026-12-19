@@ -16,7 +16,7 @@ Report at: https://github.com/qarmin/imagia
 | IM-4 | No convenience for the GUI/file edges: no `Image::save_png(path)` or `save(path)` by extension (needs `to_png` + `fs::write`), no solid-colour constructor (`Image::from_u8` with a repeated pixel), no RGBA constructor taking ownership with a short name. | `loader::save_png`, `visual_field/render.rs`, `loader/pdf.rs` | to report |
 | IM-5 | `Filter` is only at `imagia::ops::Filter`, not at the crate root next to `Image` and `Decode`; found by a compile error. | `src/loader/mod.rs` | to report |
 
-## zelazo (path dependency on `~/Projekty/Rust/zelazo`, commit 0c170e80)
+## zelazo (git dependency, see Cargo.lock for the commit)
 
 Never reported upstream without asking the owner.
 

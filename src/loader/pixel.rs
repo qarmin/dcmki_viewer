@@ -40,6 +40,7 @@ fn frame_shape(obj: &DefaultDicomObject) -> Result<FrameShape, String> {
         bits_stored,
         color,
         photometric,
+        planar: first_number(obj, PLANAR_CONFIGURATION).is_some_and(|v| v as u32 == PLANAR_BY_PLANE),
     })
 }
 
@@ -66,41 +67,13 @@ fn display(obj: &DefaultDicomObject, shape: FrameShape) -> Display {
     }
 }
 
-/// Native colour frames stored plane by plane (Planar Configuration 1) into the interleaved order imagia reads.
-fn interleave(frame: &[u8], shape: FrameShape, bytes_per_sample: usize) -> Vec<u8> {
-    let pixels = shape.width as usize * shape.height as usize;
-    let channels = shape.color.channels();
-    let plane = pixels * bytes_per_sample;
-    let mut out = vec![0u8; frame.len().min(plane * channels)];
-    for pixel in 0..pixels {
-        for channel in 0..channels {
-            let from = channel * plane + pixel * bytes_per_sample;
-            let to = (pixel * channels + channel) * bytes_per_sample;
-            if let (Some(src), Some(dst)) = (
-                frame.get(from..from + bytes_per_sample),
-                out.get_mut(to..to + bytes_per_sample),
-            ) {
-                dst.copy_from_slice(src);
-            }
-        }
-    }
-    out
-}
-
 /// One frame ready for display: decoded by imagia, gray frames windowed to 8 bits.
 pub fn decode_display_frame(obj: &DefaultDicomObject, index: u32) -> Result<Image, String> {
     let uid = obj.transfer_syntax_uid();
     let ts = TransferSyntax::from_uid(uid).ok_or_else(|| format!("unsupported transfer syntax {uid}"))?;
     let shape = frame_shape(obj)?;
     let data = obj.frame_pixel_data(index).ok_or_else(|| format!("no frame {index}"))?;
-    let planar = first_number(obj, PLANAR_CONFIGURATION).is_some_and(|v| v as u32 == PLANAR_BY_PLANE);
-    let image = if planar && shape.color != ColorType::Gray && !ts.is_encapsulated() {
-        let bytes_per_sample = if shape.bits_stored > 8 { 2 } else { 1 };
-        decode_frame(ts, &interleave(&data, shape, bytes_per_sample), shape)
-    } else {
-        decode_frame(ts, &data, shape)
-    }
-    .map_err(|e| e.to_string())?;
+    let image = decode_frame(ts, &data, shape).map_err(|e| e.to_string())?;
     if image.color() == ColorType::Gray && image.bits() > 8 {
         to_8bit(&image, &display(obj, shape)).map_err(|e| e.to_string())
     } else if image.color() == ColorType::Gray && shape.photometric == Photometric::Monochrome1 {

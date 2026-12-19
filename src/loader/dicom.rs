@@ -73,12 +73,13 @@ fn resolve_uid(uid: &str) -> String {
 }
 
 fn image_color_str(img: &imagia::Image) -> &'static str {
-    use imagia::ColorType::{Gray, GrayAlpha, Rgb, Rgba};
+    use imagia::ColorType::{Cmyk, Gray, GrayAlpha, Rgb, Rgba};
     match img.color() {
         Gray => "Grayscale",
         GrayAlpha => "Grayscale+A",
         Rgb => "RGB",
         Rgba => "RGBA",
+        Cmyk => "CMYK",
     }
 }
 

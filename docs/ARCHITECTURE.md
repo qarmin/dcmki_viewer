@@ -24,7 +24,7 @@ A crate with a library part that has no user interface (`loader`, `tags`, `direc
 
 ## The application
 
-Zelazo by path (`../zelazo`, the local checkout). Elm style: `Viewer` (state, `lib.rs`), `Msg` (`msg.rs`), `update` (`update.rs`), `view` (`views/`: `toolbar`, `picture` with the frame strip, `tags`, `files`, `overlays` with the menus, About and the scan screen). `look/` holds the theme (`dcmki.toml`), tokens, icons (`assets/icons`) and the small widgets; `look/windowed.rs` is a list of rows of different heights that builds only the visible ones.
+Zelazo as a git dependency. Elm style: `Viewer` (state, `lib.rs`), `Msg` (`msg.rs`), `update` (`update.rs`), `view` (`views/`: `toolbar`, `picture` with the frame strip, `tags`, `files`, `overlays` with the menus, About and the scan screen). `look/` holds the theme (`dcmki.toml`), tokens, icons (`assets/icons`) and the small widgets; `look/windowed.rs` is a list of rows of different heights that builds only the visible ones.
 
 - Pictures go through the video hub (`zelazo::video::Videos`): the current frame is the source `frame`, a thumbnail `thumb-N`, shown by `Element::video` inside `picture_box` and `zoom_view`.
 - A directory is scanned by a `Task::stream` running `scan_directory` (progress `Msg::ScanProgress`, result `Msg::ScanDone`, `Msg::StopScan` and a scan number that drops stale answers); a file is read by a `Task::run` (`Msg::Loaded`), so no step blocks the window. The result is a sentence in the file panel (`Directory::note`: how many files were imported, how many without an image, that nothing was found, or that the scan was stopped). `Viewer::open_blocking` does the same synchronously for pictures and tests.
