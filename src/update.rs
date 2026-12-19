@@ -57,8 +57,14 @@ fn dialog_for(pick: Pick) -> FileDialog {
             .filter("Medical files", &["dcm", "pdf"])
             .filter("All files", &["*"]),
         Pick::OpenFolder => FileDialog::new("Open folder").pick_directory(),
-        Pick::ExportTags => FileDialog::new("Export tags").save().filter("Text file", &["txt"]),
-        Pick::SaveFrame => FileDialog::new("Save frame").save().filter("PNG image", &["png"]),
+        Pick::ExportTags => FileDialog::new("Export tags")
+            .save()
+            .file_name("dicom_tags.txt")
+            .filter("Text file", &["txt"]),
+        Pick::SaveFrame => FileDialog::new("Save frame")
+            .save()
+            .file_name("frame.png")
+            .filter("PNG image", &["png"]),
         Pick::SaveAllFolder => FileDialog::new("Save frames").pick_directory(),
     }
 }
@@ -323,7 +329,7 @@ impl Viewer {
         self.menu = None;
         for (index, image) in doc.frames.iter().enumerate() {
             let thumbnail = image
-                .resize_to_fit(THUMBNAIL_SIDE, THUMBNAIL_SIDE, imagia::ops::Filter::Bilinear)
+                .resize_to_fit(THUMBNAIL_SIDE, THUMBNAIL_SIDE, imagia::Filter::Bilinear)
                 .map_err(|e| error!("thumbnail: {e}"));
             publish(
                 &self.videos,
