@@ -18,7 +18,7 @@ const CARD_PADDING: f32 = 22.0;
 const CARD_GAP: f32 = 10.0;
 const LABEL_WIDTH: f32 = 92.0;
 const BAR: (f32, f32) = (420.0, 10.0);
-const BUILT_WITH: &str = "Rust, zelazo, dicom-rs, imagia, resvg, hayro";
+const BUILT_WITH: &str = "Rust, zelazo, dicom-rs, imagia, hayro";
 const DESCRIPTION: &str = "Lightweight viewer for quickly previewing DICOM files - images, encapsulated PDFs, ophthalmic visual fields - and inspecting DICOM tags.";
 const SHORTCUTS: &str = "Shortcuts: Left / Right = frame  -  wheel = scroll  -  Ctrl + wheel = zoom image  -  drag = pan  -  double click / 0 = reset  -  Esc closes panels";
 
