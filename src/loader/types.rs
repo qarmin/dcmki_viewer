@@ -45,14 +45,14 @@ pub struct FileData {
     pub image_info: String,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContentKind {
     Other,
     PixelData,
     EncapsulatedPdf,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct DirFileEntry {
     pub path: String,
     pub sop_class: String,

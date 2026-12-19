@@ -3,29 +3,35 @@ name = "dcmki_viewer"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+name = "dcmki_viewer"
+path = "src/lib.rs"
+
 [[bin]]
 name = "dcmki_viewer"
 path = "src/main.rs"
 
+[[example]]
+name = "make_fixture"
+required-features = ["fixture"]
+
+[features]
+# Writes small DICOM files for tests and for the screenshots (`examples/make_fixture.rs`).
+fixture = []
+
 [dependencies]
-handsome_logger = "0.10.0"
-slint = { version = "1", default-features = false, features = ["std", "backend-winit", "compat-1-2", "renderer-winit-femtovg", "renderer-winit-software"] }
 dicom = { version = "0.10", default-features = false, features = ["inventory-registry", "ul"] }
 dicom-dictionary-std = { version = "0.10", default-features = false, features = ["sop-class", "transfer-syntax"] }
-imagia = { version = "0.2.0", default-features = false, features = ["jpeg", "jpeg-lossless", "jpeg-ls", "jpeg2000", "htj2k", "rle", "resize"] }
-resvg = "0.51"
-thiserror = "2.0.21"
+handsome_logger = "0.10.0"
 hayro = "0.10.0"
-rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
-arboard = "3.7.0"
+imagia = { version = "0.3.0", default-features = false, features = ["jpeg", "jpeg-lossless", "jpeg-ls", "jpeg2000", "htj2k", "rle", "resize", "svg"] }
 log = "0.4.35"
+rayon = "1.12.0"
+thiserror = "2.0.21"
+zelazo = { git = "https://github.com/qarmin/zelazo", default-features = false, features = ["wgpu", "cpu", "x11", "wayland", "wayland-csd", "system-fonts", "clipboard", "svg", "protocol", "test", "file-portal"] }
 
-# Load fontconfig with dlopen instead of linking it: no libfontconfig development package is needed to build (CI runners, cross builds)
-# Must match the version used by slint
-fontique = { version = "=0.12.0", default-features = false, features = ["fontconfig-dlopen", "std"] }
-
-[build-dependencies]
-slint-build = "1"
+[dev-dependencies]
+dcmki_viewer = { path = ".", features = ["fixture"] }
 
 [profile.rdebug]
 inherits = "release"
@@ -92,7 +98,7 @@ fn_params_excessive_bools = "allow"
 unnecessary_debug_formatting = "allow" # Debug of a path is intended in logs and errors
 assigning_clones = "allow" # clone_from is rarely measurable and hurts readability
 items_after_statements = "allow" # Local helpers next to their only use
-used_underscore_items = "allow" # GTK/Slint generated items
+used_underscore_items = "allow"
 unreadable_literal = "allow"
 or_fun_call = "allow" # Cheap constructors in unwrap_or are fine
 should_panic_without_expect = "allow"
@@ -125,7 +131,7 @@ todo = "allow"
 undocumented_unsafe_blocks = "warn"
 unimplemented = "allow" # Used in tests
 unused_result_ok = "warn"
-unwrap_used = "allow" # Used by slint a lot
+unwrap_used = "allow"
 verbose_file_reads = "warn"
 
 # Project-specific

@@ -7,6 +7,10 @@ It is designed to be a lightweight and portable tool that allows you to quickly 
 <div align="center"><img src="https://github.com/user-attachments/assets/a91fa997-28f7-466d-87d5-2b6033536f1c" alt="img" /></div>
      
 
+## Usage
+
+`dcmki_viewer [FILE or DIRECTORY]` - without an argument the window opens empty (open a file or a folder from the toolbar or drop it in). From source: `just run [path]`. The GUI is built on [zelazo](https://github.com/qarmin/zelazo).
+
 ## Opening DICOM files with a double click (Windows)
 
 Run the bundled script once - it writes a per-user association, so no administrator

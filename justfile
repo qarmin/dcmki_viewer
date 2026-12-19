@@ -6,12 +6,12 @@ default:
     @just --list
 
 [group('run')]
-run file:
-    cargo run -- {{file}}
+run *args:
+    cargo run -- {{args}}
 
 [group('run')]
-runr file:
-    cargo run --profile rdebug -- {{file}}
+runr *args:
+    cargo run --profile fast_release -- {{args}}
 
 [group('misc')]
 build:
@@ -20,23 +20,23 @@ build:
 # Execute as
 # just heaptrack .; heaptrack_gui "$(ls -t heaptrack.* 2>/dev/null | head -n1)"
 [group('profiling')]
-heaptrack file:
+heaptrack *args:
     cargo build --profile rdebug
-    RUST_LOG=debug heaptrack target/rdebug/dcmki_viewer {{file}}
+    RUST_LOG=debug heaptrack target/rdebug/dcmki_viewer {{args}}
 
 # Execute as
 # just hotspot .;hotspot perf.data
 [group('profiling')]
-hotspot file:
+hotspot *args:
     cargo build --profile rdebug
-    RUST_LOG=debug perf record -o perf.data --call-graph dwarf,8192 --aio -z --sample-cpu target/rdebug/dcmki_viewer {{file}}
+    RUST_LOG=debug perf record -o perf.data --call-graph dwarf,8192 --aio -z --sample-cpu target/rdebug/dcmki_viewer {{args}}
 
 # Execute as
 # just samply .
 [group('profiling')]
-samply file:
+samply *args:
     cargo build --profile rdebug
-    samply record target/rdebug/dcmki_viewer {{file}}
+    samply record target/rdebug/dcmki_viewer {{args}}
 
 [group('run')]
 runv *args:
@@ -213,3 +213,10 @@ setup:
     fi
 
     echo "Gotowe - uruchom 'just doctor', żeby zweryfikować."
+
+# screens of the viewer for a look (tmp/compare/screens); needs Xvfb, xdotool and imagemagick
+[group('run')]
+screens:
+    cargo build
+    cargo run -q --example make_fixture --features fixture -- tmp/compare/fixture
+    bash scripts/compare/screens.sh tmp/compare/screens tmp/compare/fixture

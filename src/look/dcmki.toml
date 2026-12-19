@@ -1,0 +1,124 @@
+format = 1
+name = "dcmki"
+text_coverage = "linear"
+focus_ring_width = 0.0
+extends = "dark"
+# The look of the viewer: Tokyo Night colors.
+
+[radius]
+sm = 4
+md = 6
+lg = 8
+dialog = 10
+field = 6
+
+[color]
+background = "#1a1b26"
+surface = "#1e2030"
+surface_variant = "#24283b"
+on_surface = "#c0caf5"
+on_surface_muted = "#565f89"
+accent = "#7aa2f7"
+on_accent = "#1a1b26"
+border = "#414868"
+divider = "#2f334d"
+selection = "#1e3a5f"
+text_disabled = "#414868"
+scrim = "#1a1b26cc"
+focus_ring = "#7aa2f7"
+# Literal sizes
+text_secondary = "#a9b1d6"
+text_hint = "#565f89"
+button_hover = "#2f3d5c"
+button_idle = "#2f334d"
+image_back = "#000000"
+badge_back = "#000000bb"
+badge_hover = "#7aa2f7dd"
+folder = "#e0af68"
+private = "#e0af68"
+depth_0 = "#7aa2f7"
+depth_2 = "#73daca"
+depth_4 = "#bb9af7"
+depth_deep = "#7dcfff"
+header_0 = "#9ece6a"
+vr = "#414868"
+link = "#7aa2f7"
+link_hover = "#7dcfff"
+frame_back = "#414868"
+frame_label = "#ffffff"
+placeholder = "#232532"
+loading_back = "#1a1b26ee"
+tool = "#00000000"
+tool-hover = "#2f334d"
+tool-pressed = "#414868"
+row = "#00000000"
+row-hover = "#24283b"
+button_idle-hover = "#414868"
+button_idle-pressed = "#4a5170"
+divider-hover = "#7aa2f7"
+divider-pressed = "#7aa2f7"
+
+[type.body]
+family = "sans"
+size = 13
+line_height = 17
+
+[type.caption]
+family = "sans"
+size = 11
+line_height = 15
+
+[type.tiny]
+family = "sans"
+size = 10
+line_height = 14
+
+[type.small]
+family = "sans"
+size = 12
+line_height = 16
+
+[type.small_bold]
+family = "sans"
+size = 11
+weight = 700
+line_height = 15
+
+[type.tag]
+family = "sans"
+size = 13
+line_height = 17
+
+[type.value]
+family = "sans"
+size = 14
+line_height = 18
+
+[type.item]
+family = "sans"
+size = 12
+weight = 700
+line_height = 16
+
+[type.strong]
+family = "sans"
+size = 13
+weight = 700
+line_height = 17
+
+[type.heading]
+family = "sans"
+size = 19
+weight = 700
+line_height = 24
+
+[type.title]
+family = "sans"
+size = 22
+weight = 700
+line_height = 28
+
+[type.loading_count]
+family = "sans"
+size = 16
+line_height = 20
